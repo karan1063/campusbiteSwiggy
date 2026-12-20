@@ -74,6 +74,8 @@ const MEAL_CONFIG: Record<
       "bakery",
       "croissant",
       "muffin",
+      "chaat",
+      "aloo tikki chaat",
     ],
   },
   lunch: {
@@ -135,6 +137,8 @@ const MEAL_CONFIG: Record<
       "samosa",
       "fries",
       "kachori",
+      "chaat",
+      "aloo tikki chaat",
     ],
   },
   snacks: {
@@ -192,6 +196,7 @@ const MEAL_CONFIG: Record<
       "idli",
       "uttapam",
       "dosa",
+      "aloo tikki chaat",
     ],
   },
   evening_snacks: {

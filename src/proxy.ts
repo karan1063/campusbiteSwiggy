@@ -15,6 +15,14 @@ const ROUTE_ROLE_MAP: ReadonlyArray<{ prefix: string; role: UserRole }> = [
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (pathname === "/") {
+    const rawCookie = request.cookies.get(DEMO_SESSION_COOKIE)?.value;
+    const session = await verifySignedSessionToken(rawCookie);
+    const dest = session ? ROLE_HOME_PATH[session.role] : "/login";
+    return NextResponse.redirect(new URL(dest, request.url));
+  }
+
   const matched = ROUTE_ROLE_MAP.find(
     (entry) => pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`)
   );
@@ -42,5 +50,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/student/:path*", "/restaurant/:path*", "/admin/:path*", "/delivery/:path*"],
+  matcher: ["/", "/student/:path*", "/restaurant/:path*", "/admin/:path*", "/delivery/:path*"],
 };

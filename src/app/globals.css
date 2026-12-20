@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+:root {
+  /* Fiery Sunset Palette */
+  --cb-white: #ffffff;       /* Clean Card Surface */
+  --cb-warm-white: #fff5ef;  /* Soft Sunset Cream Background */
+  --cb-grey: #f0dcd3;        /* Warm Sunset Border */
+  --cb-peach: #ea8c55;       /* ~Toasted Almond */
+  --cb-orange: #c75146;      /* ~Rosy Copper (Primary CTA & Accent) */
+  --cb-teal: #ad2e24;        /* ~Brick Red (Secondary Accent) */
+  --cb-dark-wine: #81171b;   /* ~Dark Wine */
+  --cb-navy: #540804;        /* Deep Oxblood (Crisp Text & Dark Hero Surfaces) */
+
+  --background: var(--cb-warm-white);
+  --foreground: var(--cb-navy);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-cb-orange: var(--cb-orange);
+  --color-cb-white: var(--cb-white);
+  --color-cb-warm-white: var(--cb-warm-white);
+  --color-cb-navy: var(--cb-navy);
+  --color-cb-teal: var(--cb-teal);
+  --color-cb-grey: var(--cb-grey);
+  --color-cb-peach: var(--cb-peach);
+  --color-cb-dark-wine: var(--cb-dark-wine);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+}

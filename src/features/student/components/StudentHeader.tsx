@@ -42,6 +42,7 @@ export function StudentHeader({
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [isLoadingNotifs, setIsLoadingNotifs] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [campusZone, setCampusZone] = useState("Main Campus Pickup Hub");
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -175,19 +176,28 @@ export function StudentHeader({
             </svg>
           </button>
 
-          <Link href="/student" className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cb-orange text-xs font-extrabold text-cb-white">
-              CB
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-cb-navy">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link href="/student" className="flex shrink-0 items-center gap-2">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cb-orange text-xs font-extrabold text-cb-white">
+                CB
+              </span>
+              <span className="hidden text-sm font-bold text-cb-navy sm:inline">
                 CampusBite
-              </p>
-              <p className="truncate text-[11px] font-medium text-cb-muted">
-                Campus Pickup Hub &amp; Delivery
-              </p>
-            </div>
-          </Link>
+              </span>
+            </Link>
+            <select
+              aria-label="Select campus pickup location"
+              value={campusZone}
+              onChange={(e) => setCampusZone(e.target.value)}
+              className="max-w-[165px] truncate rounded-lg border border-cb-grey bg-cb-warm-white px-2 py-1 text-[11px] font-semibold text-cb-navy outline-none focus:border-cb-orange sm:max-w-none"
+            >
+              <option value="Main Campus Pickup Hub">
+                Main Campus Pickup Hub
+              </option>
+              <option value="Hostel Zone Gate">Hostel Zone Gate</option>
+              <option value="Academic Block C">Academic Block C</option>
+            </select>
+          </div>
         </div>
 
         {/* Right: Notifications + Cart + Profile Avatar */}

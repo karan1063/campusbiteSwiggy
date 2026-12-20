@@ -7,9 +7,14 @@ import type { RestaurantRow } from "@/types/database";
 interface RestaurantCardProps {
   restaurant: RestaurantRow;
   categories?: string[];
+  activeDiscountBadge?: string | null;
 }
 
-export function RestaurantCard({ restaurant, categories }: RestaurantCardProps) {
+export function RestaurantCard({
+  restaurant,
+  categories,
+  activeDiscountBadge = null,
+}: RestaurantCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = Boolean(restaurant.image_url) && !imageFailed;
 
@@ -58,12 +63,18 @@ export function RestaurantCard({ restaurant, categories }: RestaurantCardProps) 
         </span>
 
         <div className="absolute right-3 bottom-2.5 left-3 flex items-center justify-between gap-2">
-          <span className="rounded-md bg-cb-navy/70 px-2 py-0.5 text-[10px] font-semibold text-cb-white backdrop-blur-xs">
+          <span className="rounded-md bg-cb-navy/75 px-2.5 py-0.5 text-[10px] font-semibold text-cb-white backdrop-blur-xs">
             {restaurant.cuisine ?? "Campus Kitchen"}
           </span>
-          <span className="rounded-md bg-cb-orange/90 px-2 py-0.5 text-[10px] font-semibold text-cb-white">
-            Demo Partner
-          </span>
+          {activeDiscountBadge ? (
+            <span className="rounded-md bg-cb-orange px-2.5 py-0.5 text-[10px] font-bold text-cb-white shadow-xs">
+              {activeDiscountBadge}
+            </span>
+          ) : (
+            <span className="rounded-md bg-cb-white/90 px-2 py-0.5 text-[10px] font-semibold text-cb-navy">
+              Pickup &amp; Delivery
+            </span>
+          )}
         </div>
       </div>
 

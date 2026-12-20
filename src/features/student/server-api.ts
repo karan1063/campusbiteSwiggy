@@ -70,8 +70,8 @@ export async function fetchStudentDashboardDataServer(studentId: string): Promis
           .from("menu_items")
           .select("*")
           .eq("is_available", true)
-          .order("price", { ascending: true })
-          .limit(6),
+          .order("created_at", { ascending: false })
+          .limit(24),
         supabase
           .from("pickup_slots")
           .select("*")

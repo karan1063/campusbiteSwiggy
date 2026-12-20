@@ -3,12 +3,12 @@
 import Link from "next/link";
 import type { PickupSlotRow } from "@/types/database";
 
-export type MealCategoryFilter =
-  | "All"
-  | "Breakfast"
-  | "Lunch"
-  | "Snacks"
-  | "Dinner";
+export type MealBreakKey =
+  | "breakfast"
+  | "lunch"
+  | "snacks"
+  | "evening_snacks"
+  | "dinner";
 
 export type BreakFulfilmentMode = "pickup" | "delivery";
 
@@ -18,17 +18,17 @@ interface BreakPlannerHeroProps {
   onSelectSlotId: (slotId: string) => void;
   fulfilmentMode: BreakFulfilmentMode;
   onChangeFulfilmentMode: (mode: BreakFulfilmentMode) => void;
-  mealCategory: MealCategoryFilter;
-  onChangeMealCategory: (cat: MealCategoryFilter) => void;
+  mealBreak: MealBreakKey;
+  onChangeMealBreak: (meal: MealBreakKey) => void;
   onOrderForBreak: () => void;
 }
 
-const MEAL_CATEGORIES: MealCategoryFilter[] = [
-  "All",
-  "Breakfast",
-  "Lunch",
-  "Snacks",
-  "Dinner",
+const MEAL_BREAK_OPTIONS: { key: MealBreakKey; label: string }[] = [
+  { key: "breakfast", label: "Breakfast" },
+  { key: "lunch", label: "Lunch" },
+  { key: "snacks", label: "Snacks" },
+  { key: "evening_snacks", label: "Evening Snacks" },
+  { key: "dinner", label: "Dinner" },
 ];
 
 function getSlotStatusInfo(slot: PickupSlotRow | null) {
@@ -36,7 +36,6 @@ function getSlotStatusInfo(slot: PickupSlotRow | null) {
     return {
       label: "No active slot selected",
       badgeClass: "bg-cb-bg text-cb-muted",
-      remaining: 0,
     };
   }
   const remaining = Math.max(0, slot.capacity - slot.current_bookings);
@@ -44,20 +43,17 @@ function getSlotStatusInfo(slot: PickupSlotRow | null) {
     return {
       label: "Fully Booked",
       badgeClass: "bg-red-100 text-red-700",
-      remaining: 0,
     };
   }
   if (remaining <= 5) {
     return {
       label: `Limited Capacity (${remaining} left)`,
       badgeClass: "bg-amber-100 text-amber-800",
-      remaining,
     };
   }
   return {
     label: `Slots Available (${remaining} left)`,
     badgeClass: "bg-cb-teal/15 text-cb-teal",
-    remaining,
   };
 }
 
@@ -67,8 +63,8 @@ export function BreakPlannerHero({
   onSelectSlotId,
   fulfilmentMode,
   onChangeFulfilmentMode,
-  mealCategory,
-  onChangeMealCategory,
+  mealBreak,
+  onChangeMealBreak,
   onOrderForBreak,
 }: BreakPlannerHeroProps) {
   const activeSlots = slots.filter(
@@ -81,10 +77,10 @@ export function BreakPlannerHero({
   return (
     <section
       aria-labelledby="break-planner-heading"
-      className="rounded-2xl border border-cb-orange/30 bg-cb-warm-white p-5 shadow-xs sm:p-7"
+      className="rounded-2xl border border-cb-orange/30 bg-cb-warm-white p-5 shadow-xs sm:p-6"
     >
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        {/* Left: Break Identity & Controls */}
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        {/* Left: Meal Break Selector */}
         <div className="flex-1 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-cb-orange px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-cb-white">
@@ -103,30 +99,31 @@ export function BreakPlannerHero({
               Your next meal break
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-cb-muted sm:text-sm">
-              Pick your upcoming break window and fulfilment preference. We show
-              only kitchens and dishes ready for that exact slot.
+              Select your break to instantly filter food categories and
+              restaurants serving fresh options right now.
             </p>
           </div>
 
-          {/* Meal Category Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[11px] font-bold uppercase text-cb-muted">
-              Meal:
-            </span>
-            {MEAL_CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => onChangeMealCategory(cat)}
-                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                  mealCategory === cat
-                    ? "border-cb-navy bg-cb-navy text-cb-white"
-                    : "border-cb-grey bg-cb-white text-cb-navy hover:border-cb-orange"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+          {/* 5 Dynamic Meal Break Options */}
+          <div className="flex flex-wrap items-center gap-2">
+            {MEAL_BREAK_OPTIONS.map((opt) => {
+              const active = mealBreak === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChangeMealBreak(opt.key)}
+                  className={`rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+                    active
+                      ? "border-cb-orange bg-cb-orange text-cb-white shadow-xs"
+                      : "border-cb-grey bg-cb-white text-cb-navy hover:border-cb-orange hover:text-cb-orange"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Slot & Fulfilment Selectors */}
@@ -136,13 +133,13 @@ export function BreakPlannerHero({
                 htmlFor="break-slot-select"
                 className="block text-[11px] font-bold uppercase tracking-wide text-cb-muted"
               >
-                Select Meal Window
+                Pickup / Delivery Window
               </label>
               <select
                 id="break-slot-select"
                 value={selectedSlot?.id ?? ""}
                 onChange={(e) => onSelectSlotId(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-cb-grey bg-cb-white px-3 py-2.5 text-xs font-semibold text-cb-navy outline-none focus:border-cb-orange"
+                className="mt-1 w-full rounded-xl border border-cb-grey bg-cb-white px-3 py-2 text-xs font-semibold text-cb-navy outline-none focus:border-cb-orange"
               >
                 {slots.length === 0 ? (
                   <option value="">No scheduled slots configured</option>
@@ -164,13 +161,13 @@ export function BreakPlannerHero({
               <span className="block text-[11px] font-bold uppercase tracking-wide text-cb-muted">
                 Fulfilment Method
               </span>
-              <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <div className="mt-1 grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => onChangeFulfilmentMode("pickup")}
-                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                     fulfilmentMode === "pickup"
-                      ? "border-cb-orange bg-cb-orange text-cb-white"
+                      ? "border-cb-navy bg-cb-navy text-cb-white"
                       : "border-cb-grey bg-cb-white text-cb-navy hover:border-cb-orange"
                   }`}
                 >
@@ -179,9 +176,9 @@ export function BreakPlannerHero({
                 <button
                   type="button"
                   onClick={() => onChangeFulfilmentMode("delivery")}
-                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                     fulfilmentMode === "delivery"
-                      ? "border-cb-orange bg-cb-orange text-cb-white"
+                      ? "border-cb-navy bg-cb-navy text-cb-white"
                       : "border-cb-grey bg-cb-white text-cb-navy hover:border-cb-orange"
                   }`}
                 >
@@ -192,75 +189,61 @@ export function BreakPlannerHero({
           </div>
         </div>
 
-        {/* Right: Active Window Summary Card + Actions */}
-        <div className="flex w-full flex-col justify-between rounded-2xl border border-cb-grey bg-cb-white p-5 shadow-xs lg:w-80 shrink-0">
+        {/* Right: Active Window Summary Card + Quick Shortcuts */}
+        <div className="flex w-full shrink-0 flex-col justify-between rounded-2xl border border-cb-grey bg-cb-white p-4 shadow-xs lg:w-72">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-cb-muted">
-                Next Break Window
+              <span className="text-[10px] font-bold uppercase tracking-wide text-cb-muted">
+                Selected Window
               </span>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusInfo.badgeClass}`}
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${statusInfo.badgeClass}`}
               >
                 {statusInfo.label}
               </span>
             </div>
 
             {selectedSlot ? (
-              <div className="mt-3">
-                <p className="text-xl font-extrabold text-cb-navy">
+              <div className="mt-2">
+                <p className="text-lg font-extrabold text-cb-navy">
                   {selectedSlot.start_time.slice(0, 5)} &ndash;{" "}
                   {selectedSlot.end_time.slice(0, 5)}
                 </p>
-                <p className="mt-0.5 text-xs text-cb-muted">
-                  Date: {selectedSlot.pickup_date} &middot; Mode:{" "}
-                  <span className="font-semibold text-cb-navy">
-                    {fulfilmentMode === "pickup"
-                      ? "Campus Pickup Hub"
-                      : "Campus Delivery (OTP)"}
-                  </span>
+                <p className="text-[11px] text-cb-muted">
+                  {selectedSlot.pickup_date} &middot;{" "}
+                  {fulfilmentMode === "pickup"
+                    ? "Campus Pickup Hub"
+                    : "Campus Delivery (OTP)"}
                 </p>
               </div>
             ) : (
-              <p className="mt-3 text-xs text-cb-muted">
-                No upcoming active pickup windows found right now.
+              <p className="mt-2 text-xs text-cb-muted">
+                No upcoming active pickup windows found.
               </p>
             )}
           </div>
 
-          <div className="mt-5 space-y-2.5">
+          <div className="mt-4 space-y-2">
             <button
               type="button"
               onClick={onOrderForBreak}
-              className="w-full rounded-xl bg-cb-orange px-4 py-3 text-xs font-bold text-cb-white shadow-xs transition-colors hover:bg-cb-orange-hover"
+              className="w-full rounded-xl bg-cb-orange px-4 py-2.5 text-xs font-bold text-cb-white shadow-xs transition-colors hover:bg-cb-orange-hover"
             >
               Order for My Break &rarr;
             </button>
 
             <div className="grid grid-cols-2 gap-1.5 text-[11px] font-semibold">
               <Link
-                href="/student/food?category=Thali"
-                className="rounded-lg border border-cb-grey bg-cb-bg px-2.5 py-1.5 text-center text-cb-navy hover:border-cb-orange hover:text-cb-orange"
-              >
-                Quick Lunch
-              </Link>
-              <Link
                 href="/student/subscriptions"
-                className="rounded-lg border border-cb-grey bg-cb-bg px-2.5 py-1.5 text-center text-cb-navy hover:border-cb-orange hover:text-cb-orange"
+                className="rounded-lg border border-cb-grey bg-cb-bg px-2 py-1.5 text-center text-cb-navy hover:border-cb-orange hover:text-cb-orange"
               >
                 Monthly Dabba
               </Link>
               <Link
-                href="/student/subscriptions"
-                className="rounded-lg border border-cb-grey bg-cb-bg px-2.5 py-1.5 text-center text-cb-navy hover:border-cb-orange hover:text-cb-orange"
-              >
-                Lunch &amp; Dinner
-              </Link>
-              <Link
                 href="/student/slots"
-                className="rounded-lg border border-cb-grey bg-cb-bg px-2.5 py-1.5 text-center text-cb-navy hover:border-cb-orange hover:text-cb-orange"
+                className="rounded-lg border border-cb-grey bg-cb-bg px-2 py-1.5 text-center text-cb-navy hover:border-cb-orange hover:text-cb-orange"
               >
-                Schedule Meal
+                All Slots
               </Link>
             </div>
           </div>

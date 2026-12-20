@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ORDER_STATUS_LABELS,
@@ -11,14 +10,14 @@ import { type RecommendedMeal } from "@/features/student/api";
 import {
   BreakPlannerHero,
   type BreakFulfilmentMode,
-  type MealCategoryFilter,
+  type MealBreakKey,
 } from "@/features/student/components/BreakPlannerHero";
-import { CampusMealRadar } from "@/features/student/components/CampusMealRadar";
-import { CategoryCarousel } from "@/features/student/components/CategoryCarousel";
 import { FoodProductCard } from "@/features/student/components/FoodProductCard";
 import { GroupMealRoomsSection } from "@/features/student/components/GroupMealRoomsSection";
 import { PromoBannerCarousel } from "@/features/student/components/PromoBannerCarousel";
+import { RestaurantCard } from "@/features/student/components/RestaurantCard";
 import type {
+  MenuItemRow,
   NotificationRow,
   OrderStatus,
   PickupSlotRow,
@@ -40,6 +39,16 @@ const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
 
 type RecTabKey = "recommended" | "previous" | "budget" | "trending";
 
+interface BreakDiscoveryResponse {
+  meal: MealBreakKey;
+  mealLabel: string;
+  categories: Array<{ label: string; count: number }>;
+  restaurants: Array<RestaurantRow & { matching_item_count: number }>;
+  items: Array<MenuItemRow & { restaurant_name: string }>;
+  totalRestaurants: number;
+  totalItems: number;
+}
+
 interface StudentDashboardClientProps {
   fullName: string;
   accessDenied: boolean;
@@ -60,12 +69,6 @@ export function StudentDashboardClient({
   initialOrders,
   initialError,
 }: StudentDashboardClientProps) {
-  const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [visibleMealsCount, setVisibleMealsCount] = useState(6);
-  const [recTab, setRecTab] = useState<RecTabKey>("recommended");
-
   const activeSlots = useMemo(
     () =>
       initialSlots.filter(
@@ -74,21 +77,86 @@ export function StudentDashboardClient({
     [initialSlots]
   );
 
+  // Break-Time state
+  const [mealBreak, setMealBreak] = useState<MealBreakKey>("lunch");
   const [selectedSlotId, setSelectedSlotId] = useState<string>(
     activeSlots[0]?.id ?? initialSlots[0]?.id ?? ""
   );
   const [fulfilmentMode, setFulfilmentMode] =
     useState<BreakFulfilmentMode>("pickup");
-  const [mealCategory, setMealCategory] = useState<MealCategoryFilter>("All");
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
 
+  // Discovery results from /api/student/break-discovery
+  const [discovery, setDiscovery] = useState<BreakDiscoveryResponse | null>(null);
+  const [discoveryLoading, setDiscoveryLoading] = useState(true);
+  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+  const [visibleRestaurantsCount, setVisibleRestaurantsCount] = useState(8);
+  const [visibleMealsCount, setVisibleMealsCount] = useState(6);
+
+  // Secondary sections state
+  const [recTab, setRecTab] = useState<RecTabKey>("recommended");
   const [offers, setOffers] = useState<SmartOfferItem[]>([]);
   const [availablePoints, setAvailablePoints] = useState<number | null>(null);
   const [offersLoading, setOffersLoading] = useState(true);
   const [recData, setRecData] = useState<RecommendationsPayload | null>(null);
 
+  // Debounce search input (250ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchInput.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Fetch dynamic meal-break categories, restaurants, and items from Supabase
   useEffect(() => {
     let active = true;
-    async function loadDynamicStudentData() {
+    async function loadBreakDiscovery() {
+      setDiscoveryLoading(true);
+      setDiscoveryError(null);
+      try {
+        const params = new URLSearchParams({ meal: mealBreak });
+        if (selectedCategory && selectedCategory !== "All") {
+          params.set("category", selectedCategory);
+        }
+        if (debouncedQuery) {
+          params.set("q", debouncedQuery);
+        }
+        const res = await fetch(
+          `/api/student/break-discovery?${params.toString()}`,
+          { cache: "no-store" }
+        );
+        const payload = (await res.json()) as BreakDiscoveryResponse & {
+          error?: string;
+        };
+        if (!active) return;
+        if (!res.ok) {
+          setDiscoveryError(payload.error ?? "Failed to load meal discovery.");
+        } else {
+          setDiscovery(payload);
+        }
+      } catch {
+        if (active) {
+          setDiscoveryError("Network error while loading meal discovery.");
+        }
+      } finally {
+        if (active) {
+          setDiscoveryLoading(false);
+        }
+      }
+    }
+    void loadBreakDiscovery();
+    return () => {
+      active = false;
+    };
+  }, [mealBreak, selectedCategory, debouncedQuery]);
+
+  // Fetch offers & personalized recommendations
+  useEffect(() => {
+    let active = true;
+    async function loadSecondary() {
       const [offersRes, recRes] = await Promise.all([
         fetch("/api/student/offers", { cache: "no-store" }).catch(() => null),
         fetch("/api/student/recommendations?limit=8", {
@@ -112,25 +180,28 @@ export function StudentDashboardClient({
         setRecData(r);
       }
     }
-    void loadDynamicStudentData();
+    void loadSecondary();
     return () => {
       active = false;
     };
   }, []);
 
-  function handleSearch(e: FormEvent<HTMLFormElement>) {
+  function handleChangeMealBreak(nextMeal: MealBreakKey) {
+    setMealBreak(nextMeal);
+    setSelectedCategory("All");
+    setVisibleRestaurantsCount(8);
+    setVisibleMealsCount(6);
+  }
+
+  function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const trimmed = searchQuery.trim();
-    router.push(
-      trimmed ? `/student/food?q=${encodeURIComponent(trimmed)}` : "/student/food"
-    );
+    setDebouncedQuery(searchInput.trim());
   }
 
   function handleOrderForBreak() {
-    const el = document.getElementById("campus-meal-radar");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
-    }
+    document
+      .getElementById("popular-restaurants-section")
+      ?.scrollIntoView({ behavior: "smooth" });
   }
 
   const offerBadgeByRestaurant = useMemo(() => {
@@ -149,34 +220,10 @@ export function StudentDashboardClient({
     return map;
   }, [offers]);
 
-  const selectedSlot =
-    initialSlots.find((s) => s.id === selectedSlotId) ??
-    activeSlots[0] ??
-    null;
-
-  const availableCategories = useMemo(
-    () => Array.from(new Set(initialMeals.map((m) => m.category))).sort(),
-    [initialMeals]
-  );
-
-  const filteredMeals = useMemo(() => {
-    if (selectedCategory === "All") return initialMeals;
-    const target = selectedCategory.toLowerCase();
-    return initialMeals.filter(
-      (m) =>
-        m.category.toLowerCase() === target ||
-        m.name.toLowerCase().includes(target) ||
-        m.restaurant_name.toLowerCase().includes(target)
-    );
-  }, [initialMeals, selectedCategory]);
-
-  const visibleMeals = filteredMeals.slice(0, visibleMealsCount);
-
   const activeOrders = initialOrders.filter((o) =>
     ACTIVE_ORDER_STATUSES.includes(o.order_status)
   );
   const latestActiveOrder = activeOrders[0] ?? null;
-
   const upcomingSlots = activeSlots.slice(0, 2);
 
   const prefs = recData?.preferences;
@@ -203,8 +250,17 @@ export function StudentDashboardClient({
     return s.recommendedForYou ?? [];
   }, [recData, recTab]);
 
+  const restaurantsToShow = (discovery?.restaurants ?? []).slice(
+    0,
+    visibleRestaurantsCount
+  );
+  const itemsToShow = (discovery?.items ?? initialMeals).slice(
+    0,
+    visibleMealsCount
+  );
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {accessDenied ? (
         <div
           role="alert"
@@ -221,43 +277,109 @@ export function StudentDashboardClient({
         </div>
       ) : null}
 
-      {/* 2. Campus Location, Greeting & Search */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-cb-grey bg-cb-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-bold text-cb-navy">
-            Hi {fullName.split(" ")[0]} &middot;{" "}
-            <span className="font-semibold text-cb-orange">
-              Your Campus. Your Food. Your Break.
-            </span>
-          </p>
-          <p className="text-[11px] text-cb-muted">
-            Plan your break, check live kitchen slot capacity, or eat together
-            with friends.
-          </p>
+      {/* 2. Your Next Meal Break Selector */}
+      <BreakPlannerHero
+        slots={initialSlots}
+        selectedSlotId={selectedSlotId}
+        onSelectSlotId={setSelectedSlotId}
+        fulfilmentMode={fulfilmentMode}
+        onChangeFulfilmentMode={setFulfilmentMode}
+        mealBreak={mealBreak}
+        onChangeMealBreak={handleChangeMealBreak}
+        onOrderForBreak={handleOrderForBreak}
+      />
+
+      {/* 3. Meal-Specific Food Categories */}
+      <section aria-label="Meal-specific food categories" className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-cb-navy">
+            {discovery?.mealLabel ?? "Meal"} Categories
+          </h2>
+          {selectedCategory !== "All" ? (
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("All")}
+              className="text-xs font-semibold text-cb-orange hover:underline"
+            >
+              Show all {discovery?.mealLabel ?? ""} categories
+            </button>
+          ) : null}
         </div>
 
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setSelectedCategory("All")}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              selectedCategory === "All"
+                ? "border-cb-orange bg-cb-orange text-cb-white"
+                : "border-cb-grey bg-cb-white text-cb-navy hover:border-cb-orange"
+            }`}
+          >
+            All ({discovery?.totalItems ?? "..."})
+          </button>
+          {(discovery?.categories ?? []).map((cat) => {
+            const active = selectedCategory === cat.label;
+            return (
+              <button
+                key={cat.label}
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(cat.label);
+                  setVisibleRestaurantsCount(8);
+                  setVisibleMealsCount(6);
+                }}
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "border-cb-orange bg-cb-orange text-cb-white"
+                    : "border-cb-grey bg-cb-white text-cb-navy hover:border-cb-orange"
+                }`}
+              >
+                {cat.label} ({cat.count})
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 4. Working Search Bar (Directly below Meal Break & Meal Categories) */}
+      <section aria-label="Search restaurants and dishes">
         <form
-          onSubmit={handleSearch}
-          className="flex w-full items-center gap-2 sm:max-w-sm"
+          onSubmit={handleSearchSubmit}
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-cb-grey bg-cb-white p-3 shadow-xs sm:flex-nowrap"
         >
           <input
             type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search campus kitchens or dishes..."
-            aria-label="Search restaurants and dishes"
-            className="w-full rounded-xl border border-cb-grey bg-cb-bg px-3.5 py-2 text-xs text-cb-navy outline-none transition-colors placeholder:text-cb-muted focus:border-cb-orange focus:bg-cb-white"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder={`Search ${discovery?.mealLabel ?? "meal"} restaurants, dishes, categories, or cuisines...`}
+            aria-label="Search restaurants, food items, categories, or cuisines"
+            className="w-full flex-1 rounded-xl border border-cb-grey bg-cb-bg px-3.5 py-2.5 text-sm text-cb-navy outline-none transition-colors placeholder:text-cb-muted focus:border-cb-orange focus:bg-cb-white"
           />
-          <button
-            type="submit"
-            className="shrink-0 rounded-xl bg-cb-orange px-4 py-2 text-xs font-bold text-cb-white transition-colors hover:bg-cb-orange-hover"
-          >
-            Search
-          </button>
+          <div className="flex w-full gap-2 sm:w-auto">
+            {searchInput ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput("");
+                  setDebouncedQuery("");
+                }}
+                className="flex-1 rounded-xl border border-cb-grey bg-cb-white px-3.5 py-2.5 text-xs font-semibold text-cb-navy hover:border-cb-orange sm:flex-none"
+              >
+                Clear
+              </button>
+            ) : null}
+            <button
+              type="submit"
+              className="flex-1 rounded-xl bg-cb-orange px-5 py-2.5 text-xs font-bold text-cb-white shadow-xs transition-colors hover:bg-cb-orange-hover sm:flex-none"
+            >
+              Search
+            </button>
+          </div>
         </form>
       </section>
 
-      {/* Active Order Banner (Only when student has an active order) */}
+      {/* Active Order Summary (Only if student has an active order) */}
       {latestActiveOrder ? (
         <Link
           href={`/student/orders/${latestActiveOrder.id}`}
@@ -293,9 +415,169 @@ export function StudentDashboardClient({
         </Link>
       ) : null}
 
-      {/* 3. Compact Quick-Access Cards */}
+      {/* 5. Popular Restaurants (Compact 2-Column Mobile / Responsive Grid) */}
+      <section
+        id="popular-restaurants-section"
+        aria-labelledby="popular-restaurants-heading"
+        className="space-y-4"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2
+              id="popular-restaurants-heading"
+              className="text-lg font-bold text-cb-navy"
+            >
+              Popular Restaurants for {discovery?.mealLabel ?? "Your Break"}
+              {selectedCategory !== "All" ? ` · ${selectedCategory}` : ""}
+            </h2>
+            <p className="text-xs text-cb-muted">
+              {discoveryLoading
+                ? "Checking live kitchen availability..."
+                : `${discovery?.totalRestaurants ?? 0} kitchens serving matching available dishes`}
+              {debouncedQuery ? ` for "${debouncedQuery}"` : ""}
+            </p>
+          </div>
+          <Link
+            href="/student/restaurants"
+            className="text-xs font-semibold text-cb-orange hover:underline"
+          >
+            All {initialRestaurants.length} kitchens &rarr;
+          </Link>
+        </div>
+
+        {discoveryError ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
+            {discoveryError}
+          </div>
+        ) : discoveryLoading && !discovery ? (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-52 animate-pulse rounded-2xl border border-cb-grey bg-cb-white"
+              />
+            ))}
+          </div>
+        ) : restaurantsToShow.length === 0 ? (
+          <div className="rounded-2xl border border-cb-grey bg-cb-white p-6 text-center">
+            <p className="text-sm font-bold text-cb-navy">
+              No matching kitchens found
+            </p>
+            <p className="mt-1 text-xs text-cb-muted">
+              No available items matched{" "}
+              {debouncedQuery ? `"${debouncedQuery}" in ` : ""}
+              {selectedCategory !== "All" ? `${selectedCategory} for ` : ""}
+              {discovery?.mealLabel ?? mealBreak}. Try clearing your search or
+              switching meal break.
+            </p>
+            <div className="mt-3 flex justify-center gap-2">
+              {debouncedQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput("");
+                    setDebouncedQuery("");
+                  }}
+                  className="rounded-xl border border-cb-grey bg-cb-bg px-3.5 py-2 text-xs font-semibold text-cb-navy"
+                >
+                  Clear Search
+                </button>
+              ) : null}
+              {selectedCategory !== "All" ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory("All")}
+                  className="rounded-xl bg-cb-orange px-3.5 py-2 text-xs font-bold text-cb-white"
+                >
+                  Show All {discovery?.mealLabel}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {restaurantsToShow.map((restaurant) => (
+                <RestaurantCard
+                  key={restaurant.id}
+                  restaurant={restaurant}
+                  matchingItemCount={restaurant.matching_item_count}
+                  activeDiscountBadge={
+                    offerBadgeByRestaurant.get(restaurant.id) ?? null
+                  }
+                />
+              ))}
+            </div>
+
+            {discovery && visibleRestaurantsCount < discovery.restaurants.length ? (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setVisibleRestaurantsCount((prev) => prev + 8)}
+                  className="rounded-xl border border-cb-grey bg-cb-white px-5 py-2 text-xs font-bold text-cb-navy shadow-xs transition-colors hover:border-cb-orange hover:text-cb-orange"
+                >
+                  Load More Kitchens (
+                  {discovery.restaurants.length - visibleRestaurantsCount}{" "}
+                  remaining)
+                </button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </section>
+
+      {/* 6. Matching Dishes, Quick Access, Recommendations, Offers & Group Rooms */}
+      {itemsToShow.length > 0 ? (
+        <section aria-labelledby="meal-dishes-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2
+                id="meal-dishes-heading"
+                className="text-base font-bold text-cb-navy"
+              >
+                Available {discovery?.mealLabel ?? ""} Dishes
+                {debouncedQuery ? ` matching "${debouncedQuery}"` : ""}
+              </h2>
+              <p className="text-xs text-cb-muted">
+                Tap Add to Cart to order directly for your break
+              </p>
+            </div>
+            <Link
+              href="/student/food"
+              className="text-xs font-semibold text-cb-orange hover:underline"
+            >
+              Full Menu Inventory &rarr;
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {itemsToShow.map((meal) => (
+              <FoodProductCard
+                key={meal.id}
+                item={meal}
+                restaurantName={meal.restaurant_name}
+                offerLabel={
+                  offerBadgeByRestaurant.get(meal.restaurant_id) ?? null
+                }
+              />
+            ))}
+          </div>
+          {discovery && visibleMealsCount < discovery.items.length ? (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setVisibleMealsCount((prev) => prev + 6)}
+                className="rounded-xl border border-cb-grey bg-cb-white px-5 py-2 text-xs font-bold text-cb-navy shadow-xs transition-colors hover:border-cb-orange hover:text-cb-orange"
+              >
+                Load More Dishes
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* Compact Quick Access Shortcuts */}
       <section aria-label="Quick access shortcuts">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Link
             href="/student/rewards"
             className="flex flex-col justify-between rounded-2xl border border-cb-grey bg-cb-white p-4 shadow-xs transition-colors hover:border-cb-orange"
@@ -304,17 +586,17 @@ export function StudentDashboardClient({
               <span className="inline-block rounded-full bg-cb-warm-white px-2.5 py-0.5 text-[10px] font-bold uppercase text-cb-orange">
                 Offers &amp; Rewards
               </span>
-              <p className="mt-2 text-lg font-bold text-cb-navy">
+              <p className="mt-2 text-base font-bold text-cb-navy">
                 {availablePoints !== null ? `${availablePoints} pts` : "Rewards"}
               </p>
-              <p className="mt-0.5 text-xs text-cb-muted">
+              <p className="mt-0.5 text-[11px] text-cb-muted">
                 {offers.length > 0
-                  ? `${offers.length} active coupons available`
-                  : "View coupons & reward points"}
+                  ? `${offers.length} active coupons`
+                  : "Coupons & points"}
               </p>
             </div>
-            <span className="mt-3 text-xs font-semibold text-cb-orange">
-              View Offers &rarr;
+            <span className="mt-2 text-xs font-semibold text-cb-orange">
+              Open &rarr;
             </span>
           </Link>
 
@@ -326,29 +608,15 @@ export function StudentDashboardClient({
               <span className="inline-block rounded-full bg-cb-teal/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-cb-teal">
                 Pickup Pass
               </span>
-              {latestActiveOrder ? (
-                <>
-                  <p className="mt-2 font-mono text-lg font-bold text-cb-navy">
-                    {latestActiveOrder.pickup_code}
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-cb-muted">
-                    {ORDER_STATUS_LABELS[latestActiveOrder.order_status]} &middot;{" "}
-                    {latestActiveOrder.restaurant_name}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="mt-2 text-sm font-bold text-cb-navy">
-                    No active pickup order
-                  </p>
-                  <p className="mt-0.5 text-xs text-cb-muted">
-                    QR pass appears when order is ready
-                  </p>
-                </>
-              )}
+              <p className="mt-2 truncate font-mono text-sm font-bold text-cb-navy">
+                {latestActiveOrder ? latestActiveOrder.pickup_code : "No active pass"}
+              </p>
+              <p className="mt-0.5 text-[11px] text-cb-muted">
+                QR &amp; code collection
+              </p>
             </div>
-            <span className="mt-3 text-xs font-semibold text-cb-teal">
-              Open Pickup Pass &rarr;
+            <span className="mt-2 text-xs font-semibold text-cb-teal">
+              Open &rarr;
             </span>
           </Link>
 
@@ -360,15 +628,15 @@ export function StudentDashboardClient({
               <span className="inline-block rounded-full bg-cb-bg px-2.5 py-0.5 text-[10px] font-bold uppercase text-cb-navy">
                 Food Preferences
               </span>
-              <p className="mt-2 truncate text-sm font-bold capitalize text-cb-navy">
+              <p className="mt-2 truncate text-xs font-bold capitalize text-cb-navy">
                 {prefsLabel}
               </p>
-              <p className="mt-0.5 text-xs text-cb-muted">
-                Diet, spice, cuisines &amp; budget
+              <p className="mt-0.5 text-[11px] text-cb-muted">
+                Diet, spice &amp; budget
               </p>
             </div>
-            <span className="mt-3 text-xs font-semibold text-cb-orange">
-              Edit Preferences &rarr;
+            <span className="mt-2 text-xs font-semibold text-cb-orange">
+              Edit &rarr;
             </span>
           </Link>
 
@@ -378,152 +646,37 @@ export function StudentDashboardClient({
           >
             <div>
               <span className="inline-block rounded-full bg-cb-warm-white px-2.5 py-0.5 text-[10px] font-bold uppercase text-cb-orange">
-                Available Slots
+                Pickup Slots
               </span>
-              {upcomingSlots.length > 0 ? (
-                <div className="mt-2 space-y-1">
-                  {upcomingSlots.map((slot) => (
-                    <p
-                      key={slot.id}
-                      className="truncate text-xs font-semibold text-cb-navy"
-                    >
-                      {slot.start_time.slice(0, 5)}&ndash;
-                      {slot.end_time.slice(0, 5)}{" "}
-                      <span className="font-normal text-cb-teal">
-                        ({slot.capacity - slot.current_bookings} left)
-                      </span>
-                    </p>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-2 text-xs text-cb-muted">
-                  Check upcoming campus hub windows
-                </p>
-              )}
+              <p className="mt-2 text-xs font-bold text-cb-navy">
+                {upcomingSlots.length > 0
+                  ? `${upcomingSlots[0].start_time.slice(0, 5)}–${upcomingSlots[0].end_time.slice(0, 5)}`
+                  : "Check schedule"}
+              </p>
+              <p className="mt-0.5 text-[11px] text-cb-muted">
+                {upcomingSlots.length > 0
+                  ? `${upcomingSlots[0].capacity - upcomingSlots[0].current_bookings} spots left`
+                  : "View hub windows"}
+              </p>
             </div>
-            <span className="mt-3 text-xs font-semibold text-cb-orange">
-              View All Slots &rarr;
+            <span className="mt-2 text-xs font-semibold text-cb-orange">
+              View All &rarr;
             </span>
           </Link>
         </div>
       </section>
 
-      {/* 4. Break-Time Planner Hero */}
-      <BreakPlannerHero
-        slots={initialSlots}
-        selectedSlotId={selectedSlot?.id ?? ""}
-        onSelectSlotId={setSelectedSlotId}
-        fulfilmentMode={fulfilmentMode}
-        onChangeFulfilmentMode={setFulfilmentMode}
-        mealCategory={mealCategory}
-        onChangeMealCategory={setMealCategory}
-        onOrderForBreak={handleOrderForBreak}
-      />
-
-      {/* 5. Campus Meal Radar */}
-      <CampusMealRadar
-        restaurants={initialRestaurants}
-        selectedSlot={selectedSlot}
-        fulfilmentMode={fulfilmentMode}
-        mealCategory={mealCategory}
-        offerBadgeByRestaurant={offerBadgeByRestaurant}
-      />
-
-      {/* 6. Group Meal Rooms */}
+      {/* Group Meal Rooms */}
       <GroupMealRoomsSection
         restaurants={initialRestaurants}
         slots={initialSlots}
-        selectedSlotId={selectedSlot?.id ?? ""}
+        selectedSlotId={selectedSlotId}
       />
 
-      {/* 7. Food Category Discovery & Popular Dishes */}
-      <CategoryCarousel
-        selectedCategory={selectedCategory}
-        onSelectCategory={(cat) => {
-          setSelectedCategory(cat);
-          setVisibleMealsCount(6);
-        }}
-        availableCategories={availableCategories}
-      />
-
-      <section aria-labelledby="popular-on-campus-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="popular-on-campus-heading"
-              className="text-lg font-bold text-cb-navy"
-            >
-              Popular on Campus
-              {selectedCategory !== "All" ? ` — ${selectedCategory}` : ""}
-            </h2>
-            <p className="text-xs text-cb-muted">
-              Available dishes ready for your break window
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {selectedCategory !== "All" ? (
-              <button
-                type="button"
-                onClick={() => setSelectedCategory("All")}
-                className="text-xs font-semibold text-cb-muted hover:text-cb-orange"
-              >
-                Clear filter
-              </button>
-            ) : null}
-            <Link
-              href="/student/food"
-              className="text-xs font-semibold text-cb-orange hover:underline"
-            >
-              Full Menu Inventory &rarr;
-            </Link>
-          </div>
-        </div>
-
-        {visibleMeals.length === 0 ? (
-          <div className="rounded-2xl border border-cb-grey bg-cb-white p-6 text-xs text-cb-muted">
-            No dishes match &ldquo;{selectedCategory}&rdquo; in this featured
-            slice.{" "}
-            <Link
-              href={`/student/food?category=${encodeURIComponent(selectedCategory)}`}
-              className="font-semibold text-cb-orange hover:underline"
-            >
-              Search full 400+ dish catalog &rarr;
-            </Link>
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleMeals.map((meal) => (
-                <FoodProductCard
-                  key={meal.id}
-                  item={meal}
-                  restaurantName={meal.restaurant_name}
-                  offerLabel={
-                    offerBadgeByRestaurant.get(meal.restaurant_id) ?? null
-                  }
-                />
-              ))}
-            </div>
-
-            {visibleMealsCount < filteredMeals.length ? (
-              <div className="flex justify-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => setVisibleMealsCount((prev) => prev + 6)}
-                  className="rounded-xl border border-cb-grey bg-cb-white px-5 py-2.5 text-xs font-bold text-cb-navy shadow-xs transition-colors hover:border-cb-orange hover:text-cb-orange"
-                >
-                  Load More Dishes
-                </button>
-              </div>
-            ) : null}
-          </>
-        )}
-      </section>
-
-      {/* 8. Student-Focused Offers */}
+      {/* Promotional Offers */}
       <PromoBannerCarousel offers={offers} loading={offersLoading} />
 
-      {/* 9. Personalized Food Recommendations */}
+      {/* Personalized Food Recommendations */}
       {recData ? (
         <section
           aria-labelledby="personalized-recs-heading"
@@ -612,11 +765,11 @@ export function StudentDashboardClient({
         </section>
       ) : null}
 
-      {/* 10. Monthly Dabba & Subscription Highlights */}
+      {/* Monthly Dabba & Subscription Highlights */}
       <section className="rounded-2xl border border-cb-grey bg-cb-warm-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="inline-block rounded-full bg-cb-white px-3 py-0.5 text-[10px] font-bold uppercase text-cb-orange border border-cb-grey">
+            <span className="inline-block rounded-full border border-cb-grey bg-cb-white px-3 py-0.5 text-[10px] font-bold uppercase text-cb-orange">
               Monthly Dabba &amp; Subscriptions
             </span>
             <h2 className="mt-2 text-lg font-bold text-cb-navy">

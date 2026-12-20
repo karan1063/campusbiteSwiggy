@@ -8,12 +8,14 @@ interface RestaurantCardProps {
   restaurant: RestaurantRow;
   categories?: string[];
   activeDiscountBadge?: string | null;
+  matchingItemCount?: number;
 }
 
 export function RestaurantCard({
   restaurant,
   categories,
   activeDiscountBadge = null,
+  matchingItemCount,
 }: RestaurantCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = Boolean(restaurant.image_url) && !imageFailed;
@@ -21,9 +23,10 @@ export function RestaurantCard({
   return (
     <Link
       href={`/student/restaurants/${restaurant.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-cb-grey bg-cb-white transition-all hover:border-cb-orange hover:shadow-md"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-cb-grey bg-cb-white shadow-xs transition-all hover:border-cb-orange hover:shadow-md"
     >
-      <div className="relative aspect-[16/9] w-full overflow-hidden rounded-t-2xl bg-gradient-to-br from-cb-orange/15 via-cb-warm-white to-cb-teal/15">
+      {/* Compact, consistent landscape image container */}
+      <div className="relative h-28 w-full overflow-hidden bg-cb-warm-white sm:h-32">
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -34,64 +37,60 @@ export function RestaurantCard({
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center p-4 text-center">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cb-orange text-sm font-bold text-cb-white shadow-xs">
+          <div className="flex h-full w-full flex-col items-center justify-center bg-cb-bg p-3 text-center">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cb-orange/15 text-xs font-bold text-cb-orange">
               {restaurant.name
                 .replace(/^\[DEMO\]\s*/i, "")
                 .slice(0, 2)
                 .toUpperCase()}
             </span>
-            <span className="mt-2 text-[11px] font-medium text-cb-navy/70">
-              Demo Campus Kitchen
+            <span className="mt-1 text-[10px] font-medium text-cb-muted">
+              Campus Kitchen
             </span>
           </div>
         )}
 
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-cb-navy/75 via-cb-navy/15 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-cb-navy/65 via-transparent to-transparent"
         />
 
         <span
-          className={`absolute top-3 right-3 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-xs ${
+          className={`absolute top-2 right-2 rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-xs ${
             restaurant.is_active
               ? "bg-cb-teal text-cb-white"
               : "bg-cb-grey text-cb-navy"
           }`}
         >
-          {restaurant.is_active ? "Active" : "Inactive"}
+          {restaurant.is_active ? "Open" : "Closed"}
         </span>
 
-        <div className="absolute right-3 bottom-2.5 left-3 flex items-center justify-between gap-2">
-          <span className="rounded-md bg-cb-navy/75 px-2.5 py-0.5 text-[10px] font-semibold text-cb-white backdrop-blur-xs">
+        {activeDiscountBadge ? (
+          <span className="absolute bottom-2 left-2 rounded-md bg-cb-orange px-2 py-0.5 text-[10px] font-bold text-cb-white shadow-xs">
+            {activeDiscountBadge}
+          </span>
+        ) : (
+          <span className="absolute bottom-2 left-2 rounded-md bg-cb-navy/75 px-2 py-0.5 text-[10px] font-semibold text-cb-white backdrop-blur-xs">
             {restaurant.cuisine ?? "Campus Kitchen"}
           </span>
-          {activeDiscountBadge ? (
-            <span className="rounded-md bg-cb-orange px-2.5 py-0.5 text-[10px] font-bold text-cb-white shadow-xs">
-              {activeDiscountBadge}
-            </span>
-          ) : (
-            <span className="rounded-md bg-cb-white/90 px-2 py-0.5 text-[10px] font-semibold text-cb-navy">
-              Pickup &amp; Delivery
-            </span>
-          )}
-        </div>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col justify-between p-3">
         <div>
-          <h3 className="text-base font-bold text-cb-navy group-hover:text-cb-orange">
+          <h3 className="line-clamp-1 text-sm font-bold text-cb-navy group-hover:text-cb-orange">
             {restaurant.name}
           </h3>
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-cb-navy/70">
-            {restaurant.description}
+          <p className="mt-0.5 truncate text-[11px] font-medium text-cb-muted">
+            {restaurant.cuisine ?? "Multi-cuisine"} &middot; Pickup &amp;
+            Delivery
           </p>
           {categories && categories.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {categories.slice(0, 3).map((cat) => (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {categories.slice(0, 2).map((cat) => (
                 <span
                   key={cat}
-                  className="rounded-md bg-cb-warm-white px-2 py-0.5 text-[11px] font-medium text-cb-navy/80"
+                  className="rounded-md bg-cb-warm-white px-1.5 py-0.5 text-[10px] font-medium text-cb-navy"
                 >
                   {cat}
                 </span>
@@ -99,10 +98,15 @@ export function RestaurantCard({
             </div>
           ) : null}
         </div>
-        <div className="mt-4 flex items-center justify-between border-t border-cb-grey/70 pt-3 text-xs">
-          <span className="truncate text-cb-navy/60">{restaurant.address}</span>
-          <span className="shrink-0 font-semibold text-cb-orange">
-            View Menu &rarr;
+
+        <div className="mt-2.5 flex items-center justify-between border-t border-cb-grey/70 pt-2 text-[11px]">
+          <span className="truncate text-cb-teal font-semibold">
+            {typeof matchingItemCount === "number"
+              ? `${matchingItemCount} items ready`
+              : "View Menu"}
+          </span>
+          <span className="shrink-0 font-bold text-cb-orange">
+            Order &rarr;
           </span>
         </div>
       </div>

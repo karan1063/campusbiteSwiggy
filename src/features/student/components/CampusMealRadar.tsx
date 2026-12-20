@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type {
   BreakFulfilmentMode,
-  MealCategoryFilter,
+  MealBreakKey,
 } from "@/features/student/components/BreakPlannerHero";
 import type { PickupSlotRow, RestaurantRow } from "@/types/database";
 
@@ -19,7 +19,7 @@ interface CampusMealRadarProps {
   restaurants: RestaurantRow[];
   selectedSlot: PickupSlotRow | null;
   fulfilmentMode: BreakFulfilmentMode;
-  mealCategory: MealCategoryFilter;
+  mealCategory: MealBreakKey;
   offerBadgeByRestaurant: Map<string, string>;
 }
 
@@ -159,7 +159,7 @@ export function CampusMealRadar({
               : "All active kitchens"}{" "}
             &middot;{" "}
             {fulfilmentMode === "pickup" ? "Campus Pickup" : "Campus Delivery"}
-            {mealCategory !== "All" ? ` · ${mealCategory}` : ""}
+            {mealCategory ? ` · ${mealCategory.replace("_", " ")}` : ""}
           </p>
         </div>
         <Link

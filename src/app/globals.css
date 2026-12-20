@@ -1,17 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  /* Fiery Sunset Palette */
-  --cb-white: #ffffff;       /* Clean Card Surface */
-  --cb-warm-white: #fff5ef;  /* Soft Sunset Cream Background */
-  --cb-grey: #f0dcd3;        /* Warm Sunset Border */
-  --cb-peach: #ea8c55;       /* ~Toasted Almond */
-  --cb-orange: #c75146;      /* ~Rosy Copper (Primary CTA & Accent) */
-  --cb-teal: #ad2e24;        /* ~Brick Red (Secondary Accent) */
-  --cb-dark-wine: #81171b;   /* ~Dark Wine */
-  --cb-navy: #540804;        /* Deep Oxblood (Crisp Text & Dark Hero Surfaces) */
+  /* CampusBite Swiggy-Inspired Design Tokens */
+  --cb-orange: #fc8019;
+  --cb-orange-hover: #e66d0c;
+  --cb-warm-white: #fff7ef;
+  --cb-bg: #f8f9fa;
+  --cb-white: #ffffff;
+  --cb-navy: #252525;
+  --cb-muted: #686868;
+  --cb-teal: #168a45;
+  --cb-amber: #f5a623;
+  --cb-red: #dc3545;
+  --cb-grey: #e9e9e9;
 
-  --background: var(--cb-warm-white);
+  --background: var(--cb-bg);
   --foreground: var(--cb-navy);
 }
 
@@ -19,19 +22,24 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-cb-orange: var(--cb-orange);
+  --color-cb-orange-hover: var(--cb-orange-hover);
   --color-cb-white: var(--cb-white);
   --color-cb-warm-white: var(--cb-warm-white);
+  --color-cb-bg: var(--cb-bg);
   --color-cb-navy: var(--cb-navy);
+  --color-cb-muted: var(--cb-muted);
   --color-cb-teal: var(--cb-teal);
+  --color-cb-amber: var(--cb-amber);
+  --color-cb-red: var(--cb-red);
   --color-cb-grey: var(--cb-grey);
-  --color-cb-peach: var(--cb-peach);
-  --color-cb-dark-wine: var(--cb-dark-wine);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+html,
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
 }

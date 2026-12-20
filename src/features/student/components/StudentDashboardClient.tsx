@@ -109,17 +109,17 @@ export function StudentDashboardClient({
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-cb-grey bg-gradient-to-br from-cb-navy to-cb-navy/95 p-6 text-cb-white shadow-sm sm:p-8">
-        <span className="inline-block rounded-full bg-cb-orange px-3 py-1 text-xs font-semibold text-cb-white">
+      <section className="rounded-2xl border border-cb-grey bg-cb-warm-white p-6 shadow-xs sm:p-8">
+        <span className="inline-block rounded-full bg-cb-orange/15 px-3 py-1 text-xs font-semibold text-cb-orange">
           Student Workspace
         </span>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-cb-navy sm:text-3xl">
           Welcome back, {fullName}
         </h1>
         <p className="mt-1.5 text-base font-semibold text-cb-orange">
           Your Food, Ready Before Your Break.
         </p>
-        <p className="mt-2 max-w-2xl text-sm text-cb-white/80">
+        <p className="mt-2 max-w-2xl text-sm text-cb-muted">
           Order meals in advance from nearby kitchens. Demand is consolidated
           into scheduled batches and delivered straight to the campus pickup hub
           before your lunch break.
@@ -127,19 +127,19 @@ export function StudentDashboardClient({
         <div className="mt-5 flex flex-wrap gap-3">
           <Link
             href="/student/restaurants"
-            className="rounded-xl bg-cb-orange px-4 py-2.5 text-sm font-semibold text-cb-white transition-colors hover:bg-cb-orange/90"
+            className="rounded-xl bg-cb-orange px-4 py-2.5 text-sm font-semibold text-cb-white shadow-xs transition-colors hover:bg-cb-orange-hover"
           >
             Explore All Restaurants ({restaurants.length}) &rarr;
           </Link>
           <Link
             href="/student/food"
-            className="rounded-xl bg-cb-teal px-4 py-2.5 text-sm font-semibold text-cb-white transition-colors hover:bg-cb-teal/90"
+            className="rounded-xl border border-cb-grey bg-cb-white px-4 py-2.5 text-sm font-semibold text-cb-navy transition-colors hover:border-cb-orange hover:text-cb-orange"
           >
             Search All Dishes &rarr;
           </Link>
           <Link
             href="/student/orders"
-            className="rounded-xl border border-cb-white/25 bg-cb-white/10 px-4 py-2.5 text-sm font-semibold text-cb-white transition-colors hover:bg-cb-white/20"
+            className="rounded-xl border border-cb-grey bg-cb-white px-4 py-2.5 text-sm font-semibold text-cb-navy transition-colors hover:border-cb-orange hover:text-cb-orange"
           >
             My Orders ({orders.filter((o) => ACTIVE_ORDER_STATUSES.includes(o.order_status)).length} Active)
           </Link>

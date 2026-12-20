@@ -55,8 +55,8 @@ export function Navbar({ session }: NavbarProps) {
             CB
           </span>
           <div className="flex flex-col leading-none">
-            <span className="text-base font-bold">CampusBite</span>
-            <span className="text-[11px] font-medium text-cb-navy/60">
+            <span className="text-base font-bold text-cb-navy">CampusBite</span>
+            <span className="text-[11px] font-medium text-cb-muted">
               Consolidated Pickup Hub
             </span>
           </div>
@@ -99,7 +99,7 @@ export function Navbar({ session }: NavbarProps) {
           ) : (
             <Link
               href="/login"
-              className="rounded-lg bg-cb-navy px-3.5 py-1.5 text-xs font-semibold text-cb-white transition-colors hover:bg-cb-navy/90"
+              className="rounded-xl bg-cb-orange px-4 py-2 text-xs font-semibold text-cb-white transition-colors hover:bg-cb-orange-hover"
             >
               Sign In
             </Link>

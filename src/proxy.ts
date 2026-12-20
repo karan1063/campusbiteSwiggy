@@ -17,10 +17,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === "/") {
-    const rawCookie = request.cookies.get(DEMO_SESSION_COOKIE)?.value;
-    const session = await verifySignedSessionToken(rawCookie);
-    const dest = session ? ROLE_HOME_PATH[session.role] : "/login";
-    return NextResponse.redirect(new URL(dest, request.url));
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   const matched = ROUTE_ROLE_MAP.find(

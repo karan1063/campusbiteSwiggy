@@ -142,14 +142,14 @@ export function StudentRewardsClient() {
       {/* Loyalty Points Summary */}
       {loyalty ? (
         <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-cb-orange/40 bg-gradient-to-br from-cb-navy to-cb-navy/95 p-5 text-cb-white">
+          <div className="rounded-2xl border border-cb-orange/40 bg-cb-warm-white p-5 text-cb-navy shadow-xs">
             <p className="text-xs font-semibold uppercase tracking-wide text-cb-orange">
               Available Reward Points
             </p>
-            <p className="mt-2 text-3xl font-bold">
+            <p className="mt-2 text-3xl font-bold text-cb-navy">
               {loyalty.account.available_points} pts
             </p>
-            <p className="mt-1 text-xs text-cb-white/75">
+            <p className="mt-1 text-xs text-cb-muted">
               Worth &#8377;
               {(
                 loyalty.account.available_points *

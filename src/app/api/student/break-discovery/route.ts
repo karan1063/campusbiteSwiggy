@@ -308,6 +308,73 @@ function matchesAnyKeyword(haystack: string, keywords: string[]): boolean {
   return keywords.some((kw) => lower.includes(kw));
 }
 
+function interleaveByCategories(
+  items: MenuItemRow[],
+  categorySpecs: MealCategorySpec[]
+): MenuItemRow[] {
+  if (items.length <= 1 || categorySpecs.length === 0) return items;
+
+  const buckets: MenuItemRow[][] = categorySpecs.map(() => []);
+  const leftovers: MenuItemRow[] = [];
+
+  for (const item of items) {
+    const dishText = `${item.name} ${item.category} ${item.description}`;
+    const idx = categorySpecs.findIndex((spec) =>
+      matchesAnyKeyword(dishText, spec.keywords)
+    );
+    if (idx >= 0) {
+      buckets[idx].push(item);
+    } else {
+      leftovers.push(item);
+    }
+  }
+
+  // Within each bucket, prioritize distinct dish names first so identical items don't cluster
+  const orderedBuckets = buckets.map((bucket) => {
+    const seenNames = new Set<string>();
+    const uniqueFirst: MenuItemRow[] = [];
+    const duplicates: MenuItemRow[] = [];
+    for (const item of bucket) {
+      const key = item.name.trim().toLowerCase();
+      if (!seenNames.has(key)) {
+        seenNames.add(key);
+        uniqueFirst.push(item);
+      } else {
+        duplicates.push(item);
+      }
+    }
+    return [...uniqueFirst, ...duplicates];
+  });
+
+  if (leftovers.length > 0) {
+    orderedBuckets.push(leftovers);
+  }
+
+  const result: MenuItemRow[] = [];
+  const usedIds = new Set<string>();
+  const pointers = orderedBuckets.map(() => 0);
+
+  let added = true;
+  while (added) {
+    added = false;
+    for (let b = 0; b < orderedBuckets.length; b++) {
+      const bucket = orderedBuckets[b];
+      while (pointers[b] < bucket.length && usedIds.has(bucket[pointers[b]].id)) {
+        pointers[b]++;
+      }
+      if (pointers[b] < bucket.length) {
+        const nextItem = bucket[pointers[b]];
+        pointers[b]++;
+        usedIds.add(nextItem.id);
+        result.push(nextItem);
+        added = true;
+      }
+    }
+  }
+
+  return result;
+}
+
 export async function GET(request: Request) {
   const session = await getServerSession();
   if (!session || session.role !== "student") {
@@ -428,7 +495,12 @@ export async function GET(request: Request) {
       }))
       .sort((a, b) => b.matching_item_count - a.matching_item_count || a.name.localeCompare(b.name));
 
-    const enrichedItems = filteredItems.slice(0, 24).map((item) => ({
+    const orderedItems =
+      !selectedSpec && (!category || category.toLowerCase() === "all")
+        ? interleaveByCategories(filteredItems, config.categories)
+        : filteredItems;
+
+    const enrichedItems = orderedItems.slice(0, 24).map((item) => ({
       ...item,
       restaurant_name: restById.get(item.restaurant_id)?.name ?? "Campus Kitchen",
     }));

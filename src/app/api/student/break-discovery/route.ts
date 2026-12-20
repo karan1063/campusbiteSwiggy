@@ -313,6 +313,22 @@ function matchesAnyKeyword(haystack: string, keywords: string[]): boolean {
   return keywords.some((kw) => lower.includes(kw));
 }
 
+function prioritizeUniqueNames(items: MenuItemRow[]): MenuItemRow[] {
+  const seenNames = new Set<string>();
+  const uniqueFirst: MenuItemRow[] = [];
+  const duplicates: MenuItemRow[] = [];
+  for (const item of items) {
+    const key = item.name.trim().toLowerCase();
+    if (!seenNames.has(key)) {
+      seenNames.add(key);
+      uniqueFirst.push(item);
+    } else {
+      duplicates.push(item);
+    }
+  }
+  return [...uniqueFirst, ...duplicates];
+}
+
 function interleaveByCategories(
   items: MenuItemRow[],
   categorySpecs: MealCategorySpec[]
@@ -335,21 +351,7 @@ function interleaveByCategories(
   }
 
   // Within each bucket, prioritize distinct dish names first so identical items don't cluster
-  const orderedBuckets = buckets.map((bucket) => {
-    const seenNames = new Set<string>();
-    const uniqueFirst: MenuItemRow[] = [];
-    const duplicates: MenuItemRow[] = [];
-    for (const item of bucket) {
-      const key = item.name.trim().toLowerCase();
-      if (!seenNames.has(key)) {
-        seenNames.add(key);
-        uniqueFirst.push(item);
-      } else {
-        duplicates.push(item);
-      }
-    }
-    return [...uniqueFirst, ...duplicates];
-  });
+  const orderedBuckets = buckets.map((bucket) => prioritizeUniqueNames(bucket));
 
   if (leftovers.length > 0) {
     orderedBuckets.push(leftovers);
@@ -432,8 +434,68 @@ export async function GET(request: Request) {
       (item) => !item.is_archived && restById.has(item.restaurant_id)
     );
 
+    const EXCLUDED_CATEGORIES_BY_MEAL: Record<MealBreakKey, Set<string>> = {
+      breakfast: new Set([
+        "thali",
+        "biryani",
+        "full meal",
+        "rice bowl",
+        "bakery",
+        "dessert",
+        "pizza",
+        "burger",
+        "chaat",
+        "noodles",
+        "breads",
+      ]),
+      lunch: new Set([
+        "breakfast",
+        "snacks",
+        "bakery",
+        "coffee",
+        "beverage",
+        "dessert",
+        "pizza",
+        "chaat",
+        "sandwich",
+      ]),
+      snacks: new Set([
+        "breakfast",
+        "thali",
+        "full meal",
+        "rice bowl",
+        "breads",
+        "main course",
+      ]),
+      evening_snacks: new Set([
+        "breakfast",
+        "thali",
+        "full meal",
+        "rice bowl",
+        "breads",
+        "main course",
+      ]),
+      dinner: new Set([
+        "breakfast",
+        "snacks",
+        "bakery",
+        "coffee",
+        "beverage",
+        "dessert",
+        "pizza",
+        "chaat",
+        "sandwich",
+      ]),
+    };
+
+    const excludedCats = EXCLUDED_CATEGORIES_BY_MEAL[meal];
+
     // Filter strictly by dish text (name + category + description), never rest.cuisine
     const mealItems = activeItems.filter((item) => {
+      const itemCat = (item.category ?? "").trim().toLowerCase();
+      if (excludedCats.has(itemCat)) {
+        return false;
+      }
       const dishText = `${item.name} ${item.category} ${item.description}`;
       if (matchesAnyKeyword(dishText, config.excludeKeywords)) {
         return false;
@@ -503,7 +565,7 @@ export async function GET(request: Request) {
     const orderedItems =
       !selectedSpec && (!category || category.toLowerCase() === "all")
         ? interleaveByCategories(filteredItems, config.categories)
-        : filteredItems;
+        : prioritizeUniqueNames(filteredItems);
 
     const enrichedItems = orderedItems.slice(0, 24).map((item) => ({
       ...item,

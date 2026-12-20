@@ -331,3 +331,28 @@ export async function fetchFoodSearchInitialServer(
     };
   }
 }
+
+export async function fetchPickupSlotsServer(): Promise<{
+  slots: PickupSlotRow[];
+  error: string | null;
+}> {
+  try {
+    const supabase = createSupabasePublicServerClient();
+    const { data, error } = await supabase
+      .from("pickup_slots")
+      .select("*")
+      .order("pickup_date", { ascending: true })
+      .order("start_time", { ascending: true });
+
+    if (error) {
+      return { slots: [], error: error.message };
+    }
+    return { slots: (data ?? []) as PickupSlotRow[], error: null };
+  } catch (err) {
+    return {
+      slots: [],
+      error:
+        err instanceof Error ? err.message : "Failed to load pickup slots.",
+    };
+  }
+}

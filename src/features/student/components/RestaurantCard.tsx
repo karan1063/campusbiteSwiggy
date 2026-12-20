@@ -26,7 +26,7 @@ export function RestaurantCard({
       className="group flex h-full flex-col overflow-hidden rounded-2xl border border-cb-grey bg-cb-white shadow-xs transition-all hover:border-cb-orange hover:shadow-md"
     >
       {/* Compact, consistent landscape image container */}
-      <div className="relative h-28 w-full overflow-hidden bg-cb-warm-white sm:h-32">
+      <div className="relative h-20 w-full overflow-hidden bg-cb-warm-white sm:h-24">
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -76,7 +76,7 @@ export function RestaurantCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-3">
+      <div className="flex flex-1 flex-col justify-between p-2.5">
         <div>
           <h3 className="line-clamp-1 text-sm font-bold text-cb-navy group-hover:text-cb-orange">
             {restaurant.name}

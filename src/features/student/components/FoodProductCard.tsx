@@ -27,7 +27,7 @@ export function FoodProductCard({
 
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl border border-cb-grey bg-cb-white shadow-xs transition-all hover:border-cb-orange hover:shadow-md">
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-cb-warm-white">
+      <div className="relative h-24 w-full overflow-hidden bg-cb-warm-white sm:h-28">
         <FoodImage
           src={item.image_url}
           alt={item.name}
@@ -62,7 +62,7 @@ export function FoodProductCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col justify-between p-3">
         <div>
           <Link
             href={`/student/restaurants/${item.restaurant_id}`}
@@ -80,7 +80,7 @@ export function FoodProductCard({
           ) : null}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-cb-grey/70 pt-3">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-cb-grey/70 pt-2.5">
           <div>
             <span className="text-base font-extrabold text-cb-navy">
               &#8377;{Number(item.price).toFixed(0)}

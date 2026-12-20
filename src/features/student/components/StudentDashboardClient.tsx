@@ -8,10 +8,16 @@ import {
   ORDER_STATUS_STYLES,
 } from "@/features/orders/labels";
 import { type RecommendedMeal } from "@/features/student/api";
+import {
+  BreakPlannerHero,
+  type BreakFulfilmentMode,
+  type MealCategoryFilter,
+} from "@/features/student/components/BreakPlannerHero";
+import { CampusMealRadar } from "@/features/student/components/CampusMealRadar";
 import { CategoryCarousel } from "@/features/student/components/CategoryCarousel";
 import { FoodProductCard } from "@/features/student/components/FoodProductCard";
+import { GroupMealRoomsSection } from "@/features/student/components/GroupMealRoomsSection";
 import { PromoBannerCarousel } from "@/features/student/components/PromoBannerCarousel";
-import { RestaurantCard } from "@/features/student/components/RestaurantCard";
 import type {
   NotificationRow,
   OrderStatus,
@@ -57,9 +63,23 @@ export function StudentDashboardClient({
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [visibleRestaurantsCount, setVisibleRestaurantsCount] = useState(6);
   const [visibleMealsCount, setVisibleMealsCount] = useState(6);
   const [recTab, setRecTab] = useState<RecTabKey>("recommended");
+
+  const activeSlots = useMemo(
+    () =>
+      initialSlots.filter(
+        (s) => s.is_active && s.capacity - s.current_bookings > 0
+      ),
+    [initialSlots]
+  );
+
+  const [selectedSlotId, setSelectedSlotId] = useState<string>(
+    activeSlots[0]?.id ?? initialSlots[0]?.id ?? ""
+  );
+  const [fulfilmentMode, setFulfilmentMode] =
+    useState<BreakFulfilmentMode>("pickup");
+  const [mealCategory, setMealCategory] = useState<MealCategoryFilter>("All");
 
   const [offers, setOffers] = useState<SmartOfferItem[]>([]);
   const [availablePoints, setAvailablePoints] = useState<number | null>(null);
@@ -106,7 +126,13 @@ export function StudentDashboardClient({
     );
   }
 
-  // Genuine restaurant-specific active offer badges (never fabricated)
+  function handleOrderForBreak() {
+    const el = document.getElementById("campus-meal-radar");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
   const offerBadgeByRestaurant = useMemo(() => {
     const map = new Map<string, string>();
     for (const offer of offers) {
@@ -123,12 +149,10 @@ export function StudentDashboardClient({
     return map;
   }, [offers]);
 
-  const activeRestaurants = useMemo(
-    () => initialRestaurants.filter((r) => r.is_active),
-    [initialRestaurants]
-  );
-
-  const visibleRestaurants = activeRestaurants.slice(0, visibleRestaurantsCount);
+  const selectedSlot =
+    initialSlots.find((s) => s.id === selectedSlotId) ??
+    activeSlots[0] ??
+    null;
 
   const availableCategories = useMemo(
     () => Array.from(new Set(initialMeals.map((m) => m.category))).sort(),
@@ -153,9 +177,7 @@ export function StudentDashboardClient({
   );
   const latestActiveOrder = activeOrders[0] ?? null;
 
-  const upcomingSlots = initialSlots
-    .filter((s) => s.is_active && s.capacity - s.current_bookings > 0)
-    .slice(0, 2);
+  const upcomingSlots = activeSlots.slice(0, 2);
 
   const prefs = recData?.preferences;
   const prefsLabel = prefs?.is_configured
@@ -199,45 +221,79 @@ export function StudentDashboardClient({
         </div>
       ) : null}
 
-      {/* 2 & 3. Campus Location, Search & Welcome Section */}
-      <section className="rounded-2xl border border-cb-grey bg-cb-warm-white p-5 shadow-xs sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cb-grey bg-cb-white px-3 py-1 text-[11px] font-semibold text-cb-navy">
-              <span className="h-2 w-2 rounded-full bg-cb-teal" />
-              Campus Pickup Hub &amp; Delivery
+      {/* 2. Campus Location, Greeting & Search */}
+      <section className="flex flex-col gap-3 rounded-2xl border border-cb-grey bg-cb-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-bold text-cb-navy">
+            Hi {fullName.split(" ")[0]} &middot;{" "}
+            <span className="font-semibold text-cb-orange">
+              Your Campus. Your Food. Your Break.
             </span>
-            <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-cb-navy sm:text-3xl">
-              Hi {fullName.split(" ")[0]}, ready to eat?
-            </h1>
-            <p className="mt-1 text-sm font-semibold text-cb-orange">
-              Your Food, Ready Before Your Break.
-            </p>
-          </div>
-
-          <form
-            onSubmit={handleSearch}
-            className="flex w-full items-center gap-2 lg:max-w-md"
-          >
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search restaurants or dishes..."
-              aria-label="Search restaurants and dishes"
-              className="w-full rounded-xl border border-cb-grey bg-cb-white px-4 py-2.5 text-sm text-cb-navy outline-none transition-colors placeholder:text-cb-muted focus:border-cb-orange"
-            />
-            <button
-              type="submit"
-              className="shrink-0 rounded-xl bg-cb-orange px-4 py-2.5 text-xs font-bold text-cb-white shadow-xs transition-colors hover:bg-cb-orange-hover"
-            >
-              Search
-            </button>
-          </form>
+          </p>
+          <p className="text-[11px] text-cb-muted">
+            Plan your break, check live kitchen slot capacity, or eat together
+            with friends.
+          </p>
         </div>
+
+        <form
+          onSubmit={handleSearch}
+          className="flex w-full items-center gap-2 sm:max-w-sm"
+        >
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search campus kitchens or dishes..."
+            aria-label="Search restaurants and dishes"
+            className="w-full rounded-xl border border-cb-grey bg-cb-bg px-3.5 py-2 text-xs text-cb-navy outline-none transition-colors placeholder:text-cb-muted focus:border-cb-orange focus:bg-cb-white"
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-xl bg-cb-orange px-4 py-2 text-xs font-bold text-cb-white transition-colors hover:bg-cb-orange-hover"
+          >
+            Search
+          </button>
+        </form>
       </section>
 
-      {/* 4. Four Compact Quick Access Cards */}
+      {/* Active Order Banner (Only when student has an active order) */}
+      {latestActiveOrder ? (
+        <Link
+          href={`/student/orders/${latestActiveOrder.id}`}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cb-orange/40 bg-cb-white p-4 shadow-xs transition-colors hover:border-cb-orange"
+        >
+          <div className="flex items-center gap-3">
+            <span className="rounded-xl bg-cb-warm-white px-3 py-2 font-mono text-xs font-bold text-cb-orange">
+              {latestActiveOrder.pickup_code}
+            </span>
+            <div>
+              <p className="text-xs font-bold text-cb-navy">
+                Active Order &middot; {latestActiveOrder.restaurant_name}
+              </p>
+              <p className="text-[11px] text-cb-muted">
+                Slot {latestActiveOrder.pickup_date} &middot;{" "}
+                {latestActiveOrder.start_time.slice(0, 5)}&ndash;
+                {latestActiveOrder.end_time.slice(0, 5)}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                ORDER_STATUS_STYLES[latestActiveOrder.order_status]
+              }`}
+            >
+              {ORDER_STATUS_LABELS[latestActiveOrder.order_status]}
+            </span>
+            <span className="text-xs font-bold text-cb-orange">
+              Track Order &rarr;
+            </span>
+          </div>
+        </Link>
+      ) : null}
+
+      {/* 3. Compact Quick-Access Cards */}
       <section aria-label="Quick access shortcuts">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Link
@@ -352,7 +408,35 @@ export function StudentDashboardClient({
         </div>
       </section>
 
-      {/* 5. What's on Your Mind? Food Category Carousel */}
+      {/* 4. Break-Time Planner Hero */}
+      <BreakPlannerHero
+        slots={initialSlots}
+        selectedSlotId={selectedSlot?.id ?? ""}
+        onSelectSlotId={setSelectedSlotId}
+        fulfilmentMode={fulfilmentMode}
+        onChangeFulfilmentMode={setFulfilmentMode}
+        mealCategory={mealCategory}
+        onChangeMealCategory={setMealCategory}
+        onOrderForBreak={handleOrderForBreak}
+      />
+
+      {/* 5. Campus Meal Radar */}
+      <CampusMealRadar
+        restaurants={initialRestaurants}
+        selectedSlot={selectedSlot}
+        fulfilmentMode={fulfilmentMode}
+        mealCategory={mealCategory}
+        offerBadgeByRestaurant={offerBadgeByRestaurant}
+      />
+
+      {/* 6. Group Meal Rooms */}
+      <GroupMealRoomsSection
+        restaurants={initialRestaurants}
+        slots={initialSlots}
+        selectedSlotId={selectedSlot?.id ?? ""}
+      />
+
+      {/* 7. Food Category Discovery & Popular Dishes */}
       <CategoryCarousel
         selectedCategory={selectedCategory}
         onSelectCategory={(cat) => {
@@ -362,105 +446,6 @@ export function StudentDashboardClient({
         availableCategories={availableCategories}
       />
 
-      {/* 6. Large Promotional Banner Carousel (Real Active Offers) */}
-      <PromoBannerCarousel offers={offers} loading={offersLoading} />
-
-      {/* 7. Active Order Summary (Only rendered when applicable) */}
-      {latestActiveOrder ? (
-        <Link
-          href={`/student/orders/${latestActiveOrder.id}`}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cb-orange/40 bg-cb-white p-4 shadow-xs transition-colors hover:border-cb-orange"
-        >
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-cb-warm-white px-3 py-2 font-mono text-xs font-bold text-cb-orange">
-              {latestActiveOrder.pickup_code}
-            </span>
-            <div>
-              <p className="text-xs font-bold text-cb-navy">
-                Active Order &middot; {latestActiveOrder.restaurant_name}
-              </p>
-              <p className="text-[11px] text-cb-muted">
-                Slot {latestActiveOrder.pickup_date} &middot;{" "}
-                {latestActiveOrder.start_time.slice(0, 5)}&ndash;
-                {latestActiveOrder.end_time.slice(0, 5)}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                ORDER_STATUS_STYLES[latestActiveOrder.order_status]
-              }`}
-            >
-              {ORDER_STATUS_LABELS[latestActiveOrder.order_status]}
-            </span>
-            <span className="text-xs font-bold text-cb-orange">
-              Track Order &rarr;
-            </span>
-          </div>
-        </Link>
-      ) : null}
-
-      {/* 8. Popular Restaurants — Two-Column Vertical Grid */}
-      <section aria-labelledby="popular-restaurants-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="popular-restaurants-heading"
-              className="text-lg font-bold text-cb-navy"
-            >
-              Popular Restaurants
-            </h2>
-            <p className="text-xs text-cb-muted">
-              Showing {visibleRestaurants.length} of {activeRestaurants.length}{" "}
-              active campus kitchens
-            </p>
-          </div>
-          <Link
-            href="/student/restaurants"
-            className="text-xs font-semibold text-cb-orange hover:underline"
-          >
-            View all ({activeRestaurants.length}) &rarr;
-          </Link>
-        </div>
-
-        {activeRestaurants.length === 0 ? (
-          <div className="rounded-2xl border border-cb-grey bg-cb-white p-6 text-xs text-cb-muted">
-            No active restaurants available right now.
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-4 md:grid-cols-2">
-              {visibleRestaurants.map((restaurant) => (
-                <RestaurantCard
-                  key={restaurant.id}
-                  restaurant={restaurant}
-                  activeDiscountBadge={
-                    offerBadgeByRestaurant.get(restaurant.id) ?? null
-                  }
-                />
-              ))}
-            </div>
-
-            {visibleRestaurantsCount < activeRestaurants.length ? (
-              <div className="flex justify-center pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setVisibleRestaurantsCount((prev) => prev + 6)
-                  }
-                  className="rounded-xl border border-cb-grey bg-cb-white px-5 py-2.5 text-xs font-bold text-cb-navy shadow-xs transition-colors hover:border-cb-orange hover:text-cb-orange"
-                >
-                  Load More Restaurants ({activeRestaurants.length - visibleRestaurantsCount}{" "}
-                  remaining)
-                </button>
-              </div>
-            ) : null}
-          </>
-        )}
-      </section>
-
-      {/* 9. Popular on Campus — Large Food Product Cards */}
       <section aria-labelledby="popular-on-campus-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -472,7 +457,7 @@ export function StudentDashboardClient({
               {selectedCategory !== "All" ? ` — ${selectedCategory}` : ""}
             </h2>
             <p className="text-xs text-cb-muted">
-              Freshly prepared dishes available for advance slot ordering
+              Available dishes ready for your break window
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -496,8 +481,8 @@ export function StudentDashboardClient({
 
         {visibleMeals.length === 0 ? (
           <div className="rounded-2xl border border-cb-grey bg-cb-white p-6 text-xs text-cb-muted">
-            No available dishes match &ldquo;{selectedCategory}&rdquo; in this
-            featured slice.{" "}
+            No dishes match &ldquo;{selectedCategory}&rdquo; in this featured
+            slice.{" "}
             <Link
               href={`/student/food?category=${encodeURIComponent(selectedCategory)}`}
               className="font-semibold text-cb-orange hover:underline"
@@ -535,7 +520,10 @@ export function StudentDashboardClient({
         )}
       </section>
 
-      {/* 10. Personalized Recommendations */}
+      {/* 8. Student-Focused Offers */}
+      <PromoBannerCarousel offers={offers} loading={offersLoading} />
+
+      {/* 9. Personalized Food Recommendations */}
       {recData ? (
         <section
           aria-labelledby="personalized-recs-heading"
@@ -548,7 +536,7 @@ export function StudentDashboardClient({
                   id="personalized-recs-heading"
                   className="text-lg font-bold text-cb-navy"
                 >
-                  Personalized Recommendations
+                  Personalized Food Recommendations
                 </h2>
                 <span className="rounded-full bg-cb-warm-white px-2.5 py-0.5 text-[10px] font-bold text-cb-orange">
                   {recData.meta?.is_personalized
@@ -624,48 +612,28 @@ export function StudentDashboardClient({
         </section>
       ) : null}
 
-      {/* 11. Subscription & Group Order Highlights */}
-      <section className="grid gap-4 sm:grid-cols-2">
-        <Link
-          href="/student/subscriptions"
-          className="flex items-center justify-between gap-4 rounded-2xl border border-cb-grey bg-cb-warm-white p-5 transition-colors hover:border-cb-orange"
-        >
+      {/* 10. Monthly Dabba & Subscription Highlights */}
+      <section className="rounded-2xl border border-cb-grey bg-cb-warm-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="inline-block rounded-full bg-cb-white px-2.5 py-0.5 text-[10px] font-bold uppercase text-cb-orange">
-              Monthly Dabba
+            <span className="inline-block rounded-full bg-cb-white px-3 py-0.5 text-[10px] font-bold uppercase text-cb-orange border border-cb-grey">
+              Monthly Dabba &amp; Subscriptions
             </span>
-            <h3 className="mt-2 text-base font-bold text-cb-navy">
-              Weekly &amp; Monthly Meal Plans
-            </h3>
+            <h2 className="mt-2 text-lg font-bold text-cb-navy">
+              Schedule Your Weekly &amp; Monthly Campus Meals
+            </h2>
             <p className="mt-1 text-xs text-cb-muted">
-              Save on daily lunch/dinner with flexible meal skipping &amp;
-              pause.
+              Daily Lunch, Dinner, or Lunch + Dinner plans with flexible meal
+              skipping and pause/resume controls.
             </p>
           </div>
-          <span className="shrink-0 rounded-xl bg-cb-orange px-3.5 py-2 text-xs font-bold text-cb-white">
-            Explore &rarr;
-          </span>
-        </Link>
-
-        <Link
-          href="/student/groups"
-          className="flex items-center justify-between gap-4 rounded-2xl border border-cb-grey bg-cb-white p-5 transition-colors hover:border-cb-orange"
-        >
-          <div>
-            <span className="inline-block rounded-full bg-cb-teal/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-cb-teal">
-              Group Ordering
-            </span>
-            <h3 className="mt-2 text-base font-bold text-cb-navy">
-              Order Together with Friends
-            </h3>
-            <p className="mt-1 text-xs text-cb-muted">
-              Share an invite code, combine carts, and unlock bulk discounts.
-            </p>
-          </div>
-          <span className="shrink-0 rounded-xl border border-cb-grey bg-cb-warm-white px-3.5 py-2 text-xs font-bold text-cb-navy">
-            Start &rarr;
-          </span>
-        </Link>
+          <Link
+            href="/student/subscriptions"
+            className="shrink-0 rounded-xl bg-cb-orange px-5 py-2.5 text-xs font-bold text-cb-white shadow-xs transition-colors hover:bg-cb-orange-hover"
+          >
+            Explore Dabba Plans &rarr;
+          </Link>
+        </div>
       </section>
     </div>
   );

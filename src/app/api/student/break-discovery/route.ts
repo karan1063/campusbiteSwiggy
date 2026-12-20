@@ -20,73 +20,97 @@ const MEAL_CONFIG: Record<
   {
     label: string;
     categories: MealCategorySpec[];
-    mealKeywords: string[];
+    includeKeywords: string[];
+    excludeKeywords: string[];
   }
 > = {
   breakfast: {
     label: "Breakfast",
     categories: [
       { label: "Poha", keywords: ["poha", "upma"] },
-      { label: "Idli", keywords: ["idli", "vada"] },
-      { label: "Uttapam", keywords: ["uttapam", "dosa"] },
-      { label: "Samosa", keywords: ["samosa"] },
-      { label: "Kachori", keywords: ["kachori"] },
+      { label: "Idli", keywords: ["idli", "medu vada", "vada"] },
+      { label: "Uttapam", keywords: ["uttapam", "masala dosa", "plain dosa"] },
       { label: "Paratha", keywords: ["paratha"] },
       { label: "Sandwich", keywords: ["sandwich"] },
-      { label: "Tea & Coffee", keywords: ["tea", "chai", "coffee"] },
+      { label: "Samosa", keywords: ["samosa"] },
+      { label: "Kachori", keywords: ["kachori"] },
+      { label: "Tea & Coffee", keywords: ["masala chai", "chai", "tea", "cappuccino", "coffee"] },
     ],
-    mealKeywords: [
+    includeKeywords: [
       "poha",
       "upma",
       "idli",
       "uttapam",
-      "dosa",
-      "vada",
-      "samosa",
-      "kachori",
+      "medu vada",
       "paratha",
       "sandwich",
-      "tea",
-      "chai",
-      "coffee",
+      "samosa",
+      "kachori",
       "breakfast",
-      "tiffin",
-      "muffin",
+      "omelette",
       "croissant",
+      "muffin",
+      "masala chai",
+    ],
+    excludeKeywords: [
+      "pizza",
+      "burger",
+      "biryani",
+      "manchurian",
+      "lasagna",
+      "brownie",
+      "sundae",
+      "thali",
+      "tandoori",
+      "momo",
     ],
   },
   lunch: {
     label: "Lunch",
     categories: [
       { label: "Thali", keywords: ["thali"] },
-      { label: "North Indian", keywords: ["north indian", "paneer", "dal", "chole", "rajma"] },
-      { label: "South Indian", keywords: ["south indian", "dosa", "idli", "uttapam", "rice", "tiffin"] },
+      { label: "North Indian", keywords: ["paneer", "dal makhani", "dal tadka", "rajma", "chole", "sabzi", "kadai"] },
+      { label: "South Indian", keywords: ["dosa", "idli", "uttapam", "curd rice", "lemon rice", "tiffin"] },
       { label: "Biryani", keywords: ["biryani", "pulao"] },
-      { label: "Chinese", keywords: ["chinese", "noodles", "fried rice", "manchurian", "indo-asian"] },
-      { label: "Meals", keywords: ["meal", "combo", "bowl", "thali"] },
-      { label: "Roti & Sabzi", keywords: ["roti", "naan", "phulka", "sabzi", "curry", "paratha"] },
+      { label: "Chinese", keywords: ["fried rice", "hakka noodles", "noodles", "manchurian"] },
+      { label: "Meals", keywords: ["rice bowl", "rajma chawal", "chole bhature", "meal", "burrito bowl"] },
+      { label: "Roti & Sabzi", keywords: ["roti", "naan", "phulka", "sabzi", "paratha"] },
     ],
-    mealKeywords: [
+    includeKeywords: [
       "thali",
-      "north indian",
-      "south indian",
       "biryani",
-      "chinese",
-      "indo-asian",
-      "meal",
-      "combo",
-      "bowl",
+      "pulao",
+      "paneer",
+      "dal",
+      "rajma",
+      "chole",
+      "sabzi",
       "roti",
       "naan",
       "phulka",
-      "sabzi",
-      "dal",
-      "paneer",
-      "tiffin",
-      "rice",
-      "curry",
-      "rajma",
-      "chole",
+      "rice bowl",
+      "fried rice",
+      "curd rice",
+      "lemon rice",
+      "dosa",
+      "uttapam",
+      "burrito bowl",
+      "lasagna",
+      "pasta",
+      "baati",
+      "luchi",
+    ],
+    excludeKeywords: [
+      "ice cream",
+      "sundae",
+      "brownie",
+      "cake",
+      "milkshake",
+      "cold coffee",
+      "pani puri",
+      "bhel puri",
+      "samosa",
+      "fries",
     ],
   },
   snacks: {
@@ -97,12 +121,12 @@ const MEAL_CONFIG: Record<
       { label: "Momos", keywords: ["momo"] },
       { label: "Sandwich", keywords: ["sandwich"] },
       { label: "Fries", keywords: ["fries"] },
-      { label: "Chaat", keywords: ["chaat", "pani puri", "bhel", "dahi puri", "tikki"] },
+      { label: "Chaat", keywords: ["chaat", "pani puri", "bhel", "dahi puri", "tikki", "pav bhaji", "vada pav"] },
       { label: "Samosa", keywords: ["samosa"] },
-      { label: "Rolls", keywords: ["roll", "wrap", "spring roll"] },
-      { label: "Tea & Coffee", keywords: ["tea", "chai", "coffee"] },
+      { label: "Rolls", keywords: ["roll", "wrap", "taco", "quesadilla"] },
+      { label: "Tea & Coffee", keywords: ["chai", "tea", "coffee"] },
     ],
-    mealKeywords: [
+    includeKeywords: [
       "burger",
       "pizza",
       "momo",
@@ -116,13 +140,15 @@ const MEAL_CONFIG: Record<
       "samosa",
       "roll",
       "wrap",
-      "tea",
-      "chai",
-      "coffee",
+      "taco",
+      "quesadilla",
       "pav bhaji",
       "vada pav",
+      "garlic bread",
       "nacho",
+      "spring roll",
     ],
+    excludeKeywords: ["thali", "biryani", "dal baati", "luchi", "khichdi"],
   },
   evening_snacks: {
     label: "Evening Snacks",
@@ -131,12 +157,12 @@ const MEAL_CONFIG: Record<
       { label: "Maggi", keywords: ["maggi", "noodles"] },
       { label: "Burger", keywords: ["burger"] },
       { label: "Pizza", keywords: ["pizza"] },
-      { label: "Chaat", keywords: ["chaat", "pani puri", "bhel", "tikki", "pav"] },
+      { label: "Chaat", keywords: ["chaat", "pani puri", "bhel", "tikki", "misal", "vada pav", "pav bhaji"] },
       { label: "Samosa", keywords: ["samosa"] },
       { label: "Kachori", keywords: ["kachori"] },
-      { label: "Cold Coffee", keywords: ["cold coffee", "coffee", "shake"] },
+      { label: "Cold Coffee", keywords: ["cold coffee", "shake", "iced"] },
     ],
-    mealKeywords: [
+    includeKeywords: [
       "momo",
       "maggi",
       "noodles",
@@ -149,45 +175,61 @@ const MEAL_CONFIG: Record<
       "samosa",
       "kachori",
       "cold coffee",
-      "coffee",
-      "shake",
-      "fries",
       "vada pav",
       "misal",
+      "fries",
+      "pav bhaji",
     ],
+    excludeKeywords: ["thali", "biryani", "dal baati", "luchi", "khichdi"],
   },
   dinner: {
     label: "Dinner",
     categories: [
       { label: "Thali", keywords: ["thali"] },
       { label: "Biryani", keywords: ["biryani"] },
-      { label: "North Indian", keywords: ["north indian", "paneer", "dal", "tandoor", "chaap"] },
-      { label: "South Indian", keywords: ["south indian", "dosa", "uttapam", "idli", "tiffin"] },
-      { label: "Chinese", keywords: ["chinese", "noodles", "fried rice", "manchurian", "indo-asian"] },
-      { label: "Roti & Sabzi", keywords: ["roti", "naan", "phulka", "sabzi", "curry", "paratha"] },
-      { label: "Rice Meals", keywords: ["rice", "bowl", "dal", "khichdi", "meal"] },
+      { label: "North Indian", keywords: ["paneer", "dal makhani", "tandoori", "chaap", "kadai", "korma"] },
+      { label: "South Indian", keywords: ["dosa", "uttapam", "idli", "tiffin"] },
+      { label: "Chinese", keywords: ["noodles", "fried rice", "manchurian"] },
+      { label: "Roti & Sabzi", keywords: ["roti", "naan", "phulka", "sabzi", "paratha"] },
+      { label: "Rice Meals", keywords: ["rice bowl", "curd rice", "lemon rice", "rajma chawal", "meal"] },
     ],
-    mealKeywords: [
+    includeKeywords: [
       "thali",
       "biryani",
-      "north indian",
-      "south indian",
-      "chinese",
-      "indo-asian",
+      "paneer",
+      "dal makhani",
+      "dal tadka",
+      "tandoori",
+      "chaap",
+      "kadai",
       "roti",
       "naan",
       "phulka",
       "sabzi",
-      "rice",
-      "bowl",
-      "meal",
-      "dal",
-      "paneer",
-      "tandoor",
-      "pasta",
+      "rice bowl",
+      "fried rice",
+      "hakka noodles",
+      "manchurian",
       "lasagna",
-      "curry",
-      "tiffin",
+      "pasta",
+      "dosa",
+      "uttapam",
+      "baati",
+      "paratha",
+    ],
+    excludeKeywords: [
+      "ice cream",
+      "sundae",
+      "brownie",
+      "cake",
+      "milkshake",
+      "cold coffee",
+      "pani puri",
+      "bhel puri",
+      "poha",
+      "upma",
+      "samosa",
+      "fries",
     ],
   },
 };
@@ -245,25 +287,25 @@ export async function GET(request: Request) {
     const restById = new Map(restaurants.map((r) => [r.id, r]));
     const config = MEAL_CONFIG[meal];
 
-    // All available items belonging to active approved restaurants
     const activeItems = ((itemsRes.data ?? []) as MenuItemRow[]).filter(
       (item) => !item.is_archived && restById.has(item.restaurant_id)
     );
 
-    // Filter items matching the selected meal break
+    // Filter strictly by dish text (name + category + description), never rest.cuisine
     const mealItems = activeItems.filter((item) => {
-      const rest = restById.get(item.restaurant_id);
-      const haystack = `${item.name} ${item.category} ${item.description} ${rest?.cuisine ?? ""}`;
-      return matchesAnyKeyword(haystack, config.mealKeywords);
+      const dishText = `${item.name} ${item.category} ${item.description}`;
+      if (matchesAnyKeyword(dishText, config.excludeKeywords)) {
+        return false;
+      }
+      return matchesAnyKeyword(dishText, config.includeKeywords);
     });
 
-    // Compute category counts dynamically from real mealItems
+    // Compute category counts from real mealItems
     const categories = config.categories
       .map((spec) => {
         const count = mealItems.filter((item) => {
-          const rest = restById.get(item.restaurant_id);
-          const haystack = `${item.name} ${item.category} ${item.description} ${rest?.cuisine ?? ""}`;
-          return matchesAnyKeyword(haystack, spec.keywords);
+          const dishText = `${item.name} ${item.category} ${item.description}`;
+          return matchesAnyKeyword(dishText, spec.keywords);
         }).length;
         return { label: spec.label, count };
       })
@@ -279,20 +321,19 @@ export async function GET(request: Request) {
     let filteredItems = mealItems;
     if (selectedSpec) {
       filteredItems = filteredItems.filter((item) => {
-        const rest = restById.get(item.restaurant_id);
-        const haystack = `${item.name} ${item.category} ${item.description} ${rest?.cuisine ?? ""}`;
-        return matchesAnyKeyword(haystack, selectedSpec.keywords);
+        const dishText = `${item.name} ${item.category} ${item.description}`;
+        return matchesAnyKeyword(dishText, selectedSpec.keywords);
       });
     } else if (category && category.toLowerCase() !== "all") {
       const catLower = category.toLowerCase();
-      filteredItems = filteredItems.filter((item) => {
-        const rest = restById.get(item.restaurant_id);
-        const haystack = `${item.name} ${item.category} ${item.description} ${rest?.cuisine ?? ""}`.toLowerCase();
-        return haystack.includes(catLower);
-      });
+      filteredItems = filteredItems.filter((item) =>
+        `${item.name} ${item.category} ${item.description}`
+          .toLowerCase()
+          .includes(catLower)
+      );
     }
 
-    // Apply search query across restaurant name, item name, category, cuisine
+    // Search across restaurant name, cuisine, item name, category, description
     if (q) {
       filteredItems = filteredItems.filter((item) => {
         const rest = restById.get(item.restaurant_id);
@@ -301,7 +342,7 @@ export async function GET(request: Request) {
       });
     }
 
-    // Count matching items per restaurant; include only restaurants with >= 1 match
+    // Derive restaurants strictly from matching available items
     const countByRest = new Map<string, number>();
     for (const item of filteredItems) {
       countByRest.set(

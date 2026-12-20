@@ -64,7 +64,6 @@ export function StudentDashboardClient({
   fullName,
   accessDenied,
   initialRestaurants,
-  initialMeals,
   initialSlots,
   initialOrders,
   initialError,
@@ -88,12 +87,12 @@ export function StudentDashboardClient({
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
-  // Discovery results from /api/student/break-discovery
+  // Discovery results from /api/student/break-discovery (with AbortController)
   const [discovery, setDiscovery] = useState<BreakDiscoveryResponse | null>(null);
   const [discoveryLoading, setDiscoveryLoading] = useState(true);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
-  const [visibleRestaurantsCount, setVisibleRestaurantsCount] = useState(8);
   const [visibleMealsCount, setVisibleMealsCount] = useState(6);
+  const [visibleRestaurantsCount, setVisibleRestaurantsCount] = useState(8);
 
   // Secondary sections state
   const [recTab, setRecTab] = useState<RecTabKey>("recommended");
@@ -110,9 +109,11 @@ export function StudentDashboardClient({
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  // Fetch dynamic meal-break categories, restaurants, and items from Supabase
+  // Fetch dynamic meal-break categories, dishes, and restaurants with AbortController
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
+
     async function loadBreakDiscovery() {
       setDiscoveryLoading(true);
       setDiscoveryError(null);
@@ -126,34 +127,37 @@ export function StudentDashboardClient({
         }
         const res = await fetch(
           `/api/student/break-discovery?${params.toString()}`,
-          { cache: "no-store" }
+          { cache: "no-store", signal: controller.signal }
         );
         const payload = (await res.json()) as BreakDiscoveryResponse & {
           error?: string;
         };
-        if (!active) return;
+        if (!active || controller.signal.aborted) return;
         if (!res.ok) {
           setDiscoveryError(payload.error ?? "Failed to load meal discovery.");
         } else {
           setDiscovery(payload);
         }
-      } catch {
-        if (active) {
-          setDiscoveryError("Network error while loading meal discovery.");
+      } catch (err) {
+        if (!active || (err instanceof Error && err.name === "AbortError")) {
+          return;
         }
+        setDiscoveryError("Network error while loading meal discovery.");
       } finally {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setDiscoveryLoading(false);
         }
       }
     }
+
     void loadBreakDiscovery();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [mealBreak, selectedCategory, debouncedQuery]);
 
-  // Fetch offers & personalized recommendations
+  // Fetch offers & personalized recommendations once
   useEffect(() => {
     let active = true;
     async function loadSecondary() {
@@ -189,8 +193,8 @@ export function StudentDashboardClient({
   function handleChangeMealBreak(nextMeal: MealBreakKey) {
     setMealBreak(nextMeal);
     setSelectedCategory("All");
-    setVisibleRestaurantsCount(8);
     setVisibleMealsCount(6);
+    setVisibleRestaurantsCount(8);
   }
 
   function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
@@ -200,7 +204,7 @@ export function StudentDashboardClient({
 
   function handleOrderForBreak() {
     document
-      .getElementById("popular-restaurants-section")
+      .getElementById("available-dishes-section")
       ?.scrollIntoView({ behavior: "smooth" });
   }
 
@@ -250,13 +254,10 @@ export function StudentDashboardClient({
     return s.recommendedForYou ?? [];
   }, [recData, recTab]);
 
+  const itemsToShow = (discovery?.items ?? []).slice(0, visibleMealsCount);
   const restaurantsToShow = (discovery?.restaurants ?? []).slice(
     0,
     visibleRestaurantsCount
-  );
-  const itemsToShow = (discovery?.items ?? initialMeals).slice(
-    0,
-    visibleMealsCount
   );
 
   return (
@@ -277,39 +278,61 @@ export function StudentDashboardClient({
         </div>
       ) : null}
 
-      {/* 2. Your Next Meal Break Selector */}
-      <BreakPlannerHero
-        slots={initialSlots}
-        selectedSlotId={selectedSlotId}
-        onSelectSlotId={setSelectedSlotId}
-        fulfilmentMode={fulfilmentMode}
-        onChangeFulfilmentMode={setFulfilmentMode}
-        mealBreak={mealBreak}
-        onChangeMealBreak={handleChangeMealBreak}
-        onOrderForBreak={handleOrderForBreak}
-      />
+      {/* 2. Your Next Meal Break (with personalized greeting) */}
+      <div className="space-y-3">
+        <p className="text-xs font-semibold text-cb-muted">
+          Welcome back, <span className="text-cb-navy">{fullName}</span>
+        </p>
+        <BreakPlannerHero
+          slots={initialSlots}
+          selectedSlotId={selectedSlotId}
+          onSelectSlotId={setSelectedSlotId}
+          fulfilmentMode={fulfilmentMode}
+          onChangeFulfilmentMode={setFulfilmentMode}
+          mealBreak={mealBreak}
+          onChangeMealBreak={handleChangeMealBreak}
+          onOrderForBreak={handleOrderForBreak}
+        />
+      </div>
 
-      {/* 3. Meal-Specific Food Categories */}
-      <section aria-label="Meal-specific food categories" className="space-y-2.5">
+      {/* 3. Available Dishes for Selected Meal (Meal Categories + Dishes ABOVE Search & Restaurants) */}
+      <section
+        id="available-dishes-section"
+        aria-labelledby="available-dishes-heading"
+        className="space-y-4"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-cb-navy">
-            {discovery?.mealLabel ?? "Meal"} Categories
-          </h2>
-          {selectedCategory !== "All" ? (
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("All")}
-              className="text-xs font-semibold text-cb-orange hover:underline"
+          <div>
+            <h2
+              id="available-dishes-heading"
+              className="text-lg font-bold text-cb-navy"
             >
-              Show all {discovery?.mealLabel ?? ""} categories
-            </button>
-          ) : null}
+              Available {discovery?.mealLabel ?? "Meal"} Dishes
+              {selectedCategory !== "All" ? ` · ${selectedCategory}` : ""}
+            </h2>
+            <p className="text-xs text-cb-muted">
+              {discoveryLoading
+                ? "Updating dishes for selected break..."
+                : `${discovery?.totalItems ?? 0} available dishes across ${discovery?.totalRestaurants ?? 0} kitchens`}
+            </p>
+          </div>
+          <Link
+            href="/student/food"
+            className="text-xs font-semibold text-cb-orange hover:underline"
+          >
+            Full Menu Inventory &rarr;
+          </Link>
         </div>
 
+        {/* Meal-Specific Category Chips */}
         <div className="flex gap-2 overflow-x-auto pb-1">
           <button
             type="button"
-            onClick={() => setSelectedCategory("All")}
+            onClick={() => {
+              setSelectedCategory("All");
+              setVisibleMealsCount(6);
+              setVisibleRestaurantsCount(8);
+            }}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               selectedCategory === "All"
                 ? "border-cb-orange bg-cb-orange text-cb-white"
@@ -326,8 +349,8 @@ export function StudentDashboardClient({
                 type="button"
                 onClick={() => {
                   setSelectedCategory(cat.label);
-                  setVisibleRestaurantsCount(8);
                   setVisibleMealsCount(6);
+                  setVisibleRestaurantsCount(8);
                 }}
                 className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   active
@@ -340,9 +363,54 @@ export function StudentDashboardClient({
             );
           })}
         </div>
+
+        {discoveryLoading ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-60 animate-pulse rounded-2xl border border-cb-grey bg-cb-white"
+              />
+            ))}
+          </div>
+        ) : itemsToShow.length === 0 ? (
+          <div className="rounded-2xl border border-cb-grey bg-cb-white p-6 text-center text-xs text-cb-muted">
+            No available dishes matched{" "}
+            {debouncedQuery ? `"${debouncedQuery}" in ` : ""}
+            {selectedCategory !== "All" ? `${selectedCategory} for ` : ""}
+            {discovery?.mealLabel ?? mealBreak}.
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {itemsToShow.map((meal) => (
+                <FoodProductCard
+                  key={meal.id}
+                  item={meal}
+                  restaurantName={meal.restaurant_name}
+                  offerLabel={
+                    offerBadgeByRestaurant.get(meal.restaurant_id) ?? null
+                  }
+                />
+              ))}
+            </div>
+            {discovery && visibleMealsCount < discovery.items.length ? (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setVisibleMealsCount((prev) => prev + 6)}
+                  className="rounded-xl border border-cb-grey bg-cb-white px-5 py-2 text-xs font-bold text-cb-navy shadow-xs transition-colors hover:border-cb-orange hover:text-cb-orange"
+                >
+                  Load More Dishes ({discovery.items.length - visibleMealsCount}{" "}
+                  more)
+                </button>
+              </div>
+            ) : null}
+          </>
+        )}
       </section>
 
-      {/* 4. Working Search Bar (Directly below Meal Break & Meal Categories) */}
+      {/* 4. Working Search Bar (Between Available Dishes and Popular Restaurants) */}
       <section aria-label="Search restaurants and dishes">
         <form
           onSubmit={handleSearchSubmit}
@@ -379,43 +447,7 @@ export function StudentDashboardClient({
         </form>
       </section>
 
-      {/* Active Order Summary (Only if student has an active order) */}
-      {latestActiveOrder ? (
-        <Link
-          href={`/student/orders/${latestActiveOrder.id}`}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cb-orange/40 bg-cb-white p-4 shadow-xs transition-colors hover:border-cb-orange"
-        >
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-cb-warm-white px-3 py-2 font-mono text-xs font-bold text-cb-orange">
-              {latestActiveOrder.pickup_code}
-            </span>
-            <div>
-              <p className="text-xs font-bold text-cb-navy">
-                Active Order &middot; {latestActiveOrder.restaurant_name}
-              </p>
-              <p className="text-[11px] text-cb-muted">
-                Slot {latestActiveOrder.pickup_date} &middot;{" "}
-                {latestActiveOrder.start_time.slice(0, 5)}&ndash;
-                {latestActiveOrder.end_time.slice(0, 5)}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                ORDER_STATUS_STYLES[latestActiveOrder.order_status]
-              }`}
-            >
-              {ORDER_STATUS_LABELS[latestActiveOrder.order_status]}
-            </span>
-            <span className="text-xs font-bold text-cb-orange">
-              Track Order &rarr;
-            </span>
-          </div>
-        </Link>
-      ) : null}
-
-      {/* 5. Popular Restaurants (Compact 2-Column Mobile / Responsive Grid) */}
+      {/* 5. Popular Restaurants for Selected Meal (BELOW Available Dishes & Search Bar) */}
       <section
         id="popular-restaurants-section"
         aria-labelledby="popular-restaurants-heading"
@@ -432,7 +464,7 @@ export function StudentDashboardClient({
             </h2>
             <p className="text-xs text-cb-muted">
               {discoveryLoading
-                ? "Checking live kitchen availability..."
+                ? "Filtering kitchens with matching dishes..."
                 : `${discovery?.totalRestaurants ?? 0} kitchens serving matching available dishes`}
               {debouncedQuery ? ` for "${debouncedQuery}"` : ""}
             </p>
@@ -449,7 +481,7 @@ export function StudentDashboardClient({
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700">
             {discoveryError}
           </div>
-        ) : discoveryLoading && !discovery ? (
+        ) : discoveryLoading ? (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div
@@ -464,11 +496,7 @@ export function StudentDashboardClient({
               No matching kitchens found
             </p>
             <p className="mt-1 text-xs text-cb-muted">
-              No available items matched{" "}
-              {debouncedQuery ? `"${debouncedQuery}" in ` : ""}
-              {selectedCategory !== "All" ? `${selectedCategory} for ` : ""}
-              {discovery?.mealLabel ?? mealBreak}. Try clearing your search or
-              switching meal break.
+              Try clearing your search or selecting another meal category.
             </p>
             <div className="mt-3 flex justify-center gap-2">
               {debouncedQuery ? (
@@ -509,7 +537,8 @@ export function StudentDashboardClient({
               ))}
             </div>
 
-            {discovery && visibleRestaurantsCount < discovery.restaurants.length ? (
+            {discovery &&
+            visibleRestaurantsCount < discovery.restaurants.length ? (
               <div className="flex justify-center pt-1">
                 <button
                   type="button"
@@ -526,56 +555,42 @@ export function StudentDashboardClient({
         )}
       </section>
 
-      {/* 6. Matching Dishes, Quick Access, Recommendations, Offers & Group Rooms */}
-      {itemsToShow.length > 0 ? (
-        <section aria-labelledby="meal-dishes-heading" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* 6. Remaining Homepage Sections */}
+      {latestActiveOrder ? (
+        <Link
+          href={`/student/orders/${latestActiveOrder.id}`}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cb-orange/40 bg-cb-white p-4 shadow-xs transition-colors hover:border-cb-orange"
+        >
+          <div className="flex items-center gap-3">
+            <span className="rounded-xl bg-cb-warm-white px-3 py-2 font-mono text-xs font-bold text-cb-orange">
+              {latestActiveOrder.pickup_code}
+            </span>
             <div>
-              <h2
-                id="meal-dishes-heading"
-                className="text-base font-bold text-cb-navy"
-              >
-                Available {discovery?.mealLabel ?? ""} Dishes
-                {debouncedQuery ? ` matching "${debouncedQuery}"` : ""}
-              </h2>
-              <p className="text-xs text-cb-muted">
-                Tap Add to Cart to order directly for your break
+              <p className="text-xs font-bold text-cb-navy">
+                Active Order &middot; {latestActiveOrder.restaurant_name}
+              </p>
+              <p className="text-[11px] text-cb-muted">
+                Slot {latestActiveOrder.pickup_date} &middot;{" "}
+                {latestActiveOrder.start_time.slice(0, 5)}&ndash;
+                {latestActiveOrder.end_time.slice(0, 5)}
               </p>
             </div>
-            <Link
-              href="/student/food"
-              className="text-xs font-semibold text-cb-orange hover:underline"
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                ORDER_STATUS_STYLES[latestActiveOrder.order_status]
+              }`}
             >
-              Full Menu Inventory &rarr;
-            </Link>
+              {ORDER_STATUS_LABELS[latestActiveOrder.order_status]}
+            </span>
+            <span className="text-xs font-bold text-cb-orange">
+              Track Order &rarr;
+            </span>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {itemsToShow.map((meal) => (
-              <FoodProductCard
-                key={meal.id}
-                item={meal}
-                restaurantName={meal.restaurant_name}
-                offerLabel={
-                  offerBadgeByRestaurant.get(meal.restaurant_id) ?? null
-                }
-              />
-            ))}
-          </div>
-          {discovery && visibleMealsCount < discovery.items.length ? (
-            <div className="flex justify-center pt-1">
-              <button
-                type="button"
-                onClick={() => setVisibleMealsCount((prev) => prev + 6)}
-                className="rounded-xl border border-cb-grey bg-cb-white px-5 py-2 text-xs font-bold text-cb-navy shadow-xs transition-colors hover:border-cb-orange hover:text-cb-orange"
-              >
-                Load More Dishes
-              </button>
-            </div>
-          ) : null}
-        </section>
+        </Link>
       ) : null}
 
-      {/* Compact Quick Access Shortcuts */}
       <section aria-label="Quick access shortcuts">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Link
@@ -666,17 +681,14 @@ export function StudentDashboardClient({
         </div>
       </section>
 
-      {/* Group Meal Rooms */}
       <GroupMealRoomsSection
         restaurants={initialRestaurants}
         slots={initialSlots}
         selectedSlotId={selectedSlotId}
       />
 
-      {/* Promotional Offers */}
       <PromoBannerCarousel offers={offers} loading={offersLoading} />
 
-      {/* Personalized Food Recommendations */}
       {recData ? (
         <section
           aria-labelledby="personalized-recs-heading"
@@ -765,7 +777,6 @@ export function StudentDashboardClient({
         </section>
       ) : null}
 
-      {/* Monthly Dabba & Subscription Highlights */}
       <section className="rounded-2xl border border-cb-grey bg-cb-warm-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>

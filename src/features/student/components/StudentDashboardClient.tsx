@@ -39,11 +39,34 @@ const ACTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
 
 type RecTabKey = "recommended" | "previous" | "budget" | "trending";
 
+type BudgetFilterKey =
+  | "all"
+  | "under_50"
+  | "50_100"
+  | "100_150"
+  | "150_200"
+  | "above_200";
+
+const BUDGET_FILTERS: Array<{ key: BudgetFilterKey; label: string }> = [
+  { key: "all", label: "All Prices" },
+  { key: "under_50", label: "Under ₹50" },
+  { key: "50_100", label: "₹50–₹100" },
+  { key: "100_150", label: "₹100–₹150" },
+  { key: "150_200", label: "₹150–₹200" },
+  { key: "above_200", label: "Above ₹200" },
+];
+
 interface BreakDiscoveryResponse {
   meal: MealBreakKey;
   mealLabel: string;
   categories: Array<{ label: string; count: number }>;
-  restaurants: Array<RestaurantRow & { matching_item_count: number }>;
+  restaurants: Array<
+    RestaurantRow & {
+      matching_item_count: number;
+      min_price?: number | null;
+      completed_order_count?: number;
+    }
+  >;
   items: Array<MenuItemRow & { restaurant_name: string }>;
   totalRestaurants: number;
   totalItems: number;
@@ -84,6 +107,7 @@ export function StudentDashboardClient({
   const [fulfilmentMode, setFulfilmentMode] =
     useState<BreakFulfilmentMode>("pickup");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [budgetFilter, setBudgetFilter] = useState<BudgetFilterKey>("all");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
@@ -122,6 +146,9 @@ export function StudentDashboardClient({
         if (selectedCategory && selectedCategory !== "All") {
           params.set("category", selectedCategory);
         }
+        if (budgetFilter !== "all") {
+          params.set("budget", budgetFilter);
+        }
         if (debouncedQuery) {
           params.set("q", debouncedQuery);
         }
@@ -155,7 +182,7 @@ export function StudentDashboardClient({
       active = false;
       controller.abort();
     };
-  }, [mealBreak, selectedCategory, debouncedQuery]);
+  }, [mealBreak, selectedCategory, budgetFilter, debouncedQuery]);
 
   // Fetch offers & personalized recommendations once
   useEffect(() => {
@@ -364,6 +391,34 @@ export function StudentDashboardClient({
           })}
         </div>
 
+        {/* Budget-Friendly Price Filters */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-cb-muted">
+            Budget:
+          </span>
+          {BUDGET_FILTERS.map((b) => {
+            const active = budgetFilter === b.key;
+            return (
+              <button
+                key={b.key}
+                type="button"
+                onClick={() => {
+                  setBudgetFilter(b.key);
+                  setVisibleMealsCount(6);
+                  setVisibleRestaurantsCount(8);
+                }}
+                className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  active
+                    ? "border-cb-teal bg-cb-teal text-cb-white"
+                    : "border-cb-grey bg-cb-white text-cb-navy hover:border-cb-teal"
+                }`}
+              >
+                {b.label}
+              </button>
+            );
+          })}
+        </div>
+
         {discoveryLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -530,6 +585,8 @@ export function StudentDashboardClient({
                   key={restaurant.id}
                   restaurant={restaurant}
                   matchingItemCount={restaurant.matching_item_count}
+                  minPrice={restaurant.min_price ?? null}
+                  completedOrderCount={restaurant.completed_order_count ?? 0}
                   activeDiscountBadge={
                     offerBadgeByRestaurant.get(restaurant.id) ?? null
                   }

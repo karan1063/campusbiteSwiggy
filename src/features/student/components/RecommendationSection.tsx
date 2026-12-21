@@ -233,7 +233,7 @@ export function RecommendationSection({
               src={item.image_url}
               alt={item.name}
               category={item.category}
-              className="h-20 w-20 shrink-0 rounded-xl border border-cb-grey"
+              className="aspect-[4/3] w-24 shrink-0 rounded-xl border border-cb-grey"
             />
           </div>
 

@@ -9,6 +9,8 @@ interface RestaurantCardProps {
   categories?: string[];
   activeDiscountBadge?: string | null;
   matchingItemCount?: number;
+  minPrice?: number | null;
+  completedOrderCount?: number;
 }
 
 export function RestaurantCard({
@@ -16,6 +18,8 @@ export function RestaurantCard({
   categories,
   activeDiscountBadge = null,
   matchingItemCount,
+  minPrice = null,
+  completedOrderCount = 0,
 }: RestaurantCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = Boolean(restaurant.image_url) && !imageFailed;
@@ -25,8 +29,8 @@ export function RestaurantCard({
       href={`/student/restaurants/${restaurant.id}`}
       className="group flex h-full flex-col overflow-hidden rounded-2xl border border-cb-grey bg-cb-white shadow-xs transition-all hover:border-cb-orange hover:shadow-md"
     >
-      {/* Compact, consistent landscape image container */}
-      <div className="relative h-20 w-full overflow-hidden bg-cb-warm-white sm:h-24">
+      {/* Compact, consistent 16:9 landscape image container */}
+      <div className="relative aspect-[16/9] max-h-28 w-full overflow-hidden bg-cb-warm-white">
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -82,9 +86,15 @@ export function RestaurantCard({
             {restaurant.name}
           </h3>
           <p className="mt-0.5 truncate text-[11px] font-medium text-cb-muted">
-            {restaurant.cuisine ?? "Multi-cuisine"} &middot; Pickup &amp;
-            Delivery
+            {restaurant.cuisine ?? "Multi-cuisine"}
+            {minPrice !== null ? ` · From ₹${Math.round(minPrice)}` : ""}
           </p>
+          {completedOrderCount > 0 ? (
+            <p className="mt-0.5 text-[10px] font-semibold text-cb-teal">
+              Popular &middot; {completedOrderCount} completed{" "}
+              {completedOrderCount === 1 ? "order" : "orders"}
+            </p>
+          ) : null}
           {categories && categories.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-1">
               {categories.slice(0, 2).map((cat) => (

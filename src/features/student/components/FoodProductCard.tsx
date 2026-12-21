@@ -27,7 +27,7 @@ export function FoodProductCard({
 
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl border border-cb-grey bg-cb-white shadow-xs transition-all hover:border-cb-orange hover:shadow-md">
-      <div className="relative h-24 w-full overflow-hidden bg-cb-warm-white sm:h-28">
+      <div className="relative aspect-[4/3] max-h-32 w-full overflow-hidden bg-cb-warm-white">
         <FoodImage
           src={item.image_url}
           alt={item.name}

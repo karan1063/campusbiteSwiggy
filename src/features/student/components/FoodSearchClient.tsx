@@ -387,7 +387,7 @@ export function FoodSearchClient({
                     src={item.image_url}
                     alt={item.name}
                     category={item.category}
-                    className="h-24 w-24 shrink-0 rounded-xl border border-cb-grey"
+                    className="aspect-[4/3] w-28 shrink-0 rounded-xl border border-cb-grey"
                   />
                 </div>
               );

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth/session";
+import { matchCatalogueItem } from "@/lib/food-catalogue";
 import { createSupabasePublicServerClient } from "@/lib/supabase/server";
 import type { MenuItemRow, RestaurantRow } from "@/types/database";
 
@@ -394,10 +395,11 @@ export async function GET(request: Request) {
     rawMeal in MEAL_CONFIG ? (rawMeal as MealBreakKey) : "lunch";
   const category = (searchParams.get("category") ?? "").trim();
   const q = (searchParams.get("q") ?? "").trim().toLowerCase();
+  const budget = (searchParams.get("budget") ?? "all").trim().toLowerCase();
 
   try {
     const supabase = createSupabasePublicServerClient();
-    const [restRes, itemsRes] = await Promise.all([
+    const [restRes, itemsRes, ordersRes] = await Promise.all([
       supabase
         .from("restaurants")
         .select("*")
@@ -408,6 +410,10 @@ export async function GET(request: Request) {
         .select("*")
         .eq("is_available", true)
         .order("name", { ascending: true }),
+      supabase
+        .from("orders")
+        .select("restaurant_id")
+        .in("status", ["picked_up", "delivered"]),
     ]);
 
     if (restRes.error) {
@@ -536,22 +542,60 @@ export async function GET(request: Request) {
       );
     }
 
-    // Search across restaurant name, cuisine, item name, category, description
+    // Apply budget filter based on actual menu_items.price
+    if (budget !== "all") {
+      filteredItems = filteredItems.filter((item) => {
+        const price = Number(item.price);
+        if (budget === "under_50") return price < 50;
+        if (budget === "50_100") return price >= 50 && price <= 100;
+        if (budget === "100_150") return price > 100 && price <= 150;
+        if (budget === "150_200") return price > 150 && price <= 200;
+        if (budget === "above_200") return price > 200;
+        return true;
+      });
+    }
+
+    // Search across restaurant name, cuisine, item name, category, description, and Indian catalogue synonyms
     if (q) {
       filteredItems = filteredItems.filter((item) => {
         const rest = restById.get(item.restaurant_id);
-        const haystack = `${rest?.name ?? ""} ${rest?.cuisine ?? ""} ${item.name} ${item.category} ${item.description}`.toLowerCase();
+        const catMatch = matchCatalogueItem(
+          item.name,
+          item.category,
+          item.description
+        );
+        const catalogueText = catMatch
+          ? `${catMatch.regionalCuisine} ${catMatch.searchKeywords.join(" ")}`
+          : "";
+        const haystack = `${rest?.name ?? ""} ${rest?.cuisine ?? ""} ${item.name} ${item.category} ${item.description} ${catalogueText}`.toLowerCase();
         return haystack.includes(q);
       });
     }
 
+    // Genuine completed order counts per restaurant (never invented)
+    const completedOrdersByRest = new Map<string, number>();
+    if (!ordersRes.error && Array.isArray(ordersRes.data)) {
+      for (const row of ordersRes.data as Array<{ restaurant_id: string }>) {
+        completedOrdersByRest.set(
+          row.restaurant_id,
+          (completedOrdersByRest.get(row.restaurant_id) ?? 0) + 1
+        );
+      }
+    }
+
     // Derive restaurants strictly from matching available items
     const countByRest = new Map<string, number>();
+    const minPriceByRest = new Map<string, number>();
     for (const item of filteredItems) {
       countByRest.set(
         item.restaurant_id,
         (countByRest.get(item.restaurant_id) ?? 0) + 1
       );
+      const price = Number(item.price);
+      const prevMin = minPriceByRest.get(item.restaurant_id);
+      if (prevMin === undefined || price < prevMin) {
+        minPriceByRest.set(item.restaurant_id, price);
+      }
     }
 
     const matchingRestaurants = restaurants
@@ -559,8 +603,15 @@ export async function GET(request: Request) {
       .map((r) => ({
         ...r,
         matching_item_count: countByRest.get(r.id) ?? 0,
+        min_price: minPriceByRest.get(r.id) ?? null,
+        completed_order_count: completedOrdersByRest.get(r.id) ?? 0,
       }))
-      .sort((a, b) => b.matching_item_count - a.matching_item_count || a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          b.matching_item_count - a.matching_item_count ||
+          b.completed_order_count - a.completed_order_count ||
+          a.name.localeCompare(b.name)
+      );
 
     const orderedItems =
       !selectedSpec && (!category || category.toLowerCase() === "all")

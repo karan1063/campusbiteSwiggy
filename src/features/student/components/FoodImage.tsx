@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { matchCatalogueItem } from "@/lib/food-catalogue";
 
 interface FoodImageProps {
   src: string | null | undefined;
@@ -13,20 +14,49 @@ export function FoodImage({
   src,
   alt,
   category,
-  className = "h-20 w-20",
+  className = "h-20 w-24",
 }: FoodImageProps) {
-  const [failed, setFailed] = useState(false);
+  const [primaryFailed, setPrimaryFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
-  if (src && !failed) {
+  const catalogueFallback =
+    !src || primaryFailed
+      ? matchCatalogueItem(alt, category)?.imageUrl ?? null
+      : null;
+
+  const activeSrc =
+    src && !primaryFailed
+      ? src
+      : catalogueFallback && !fallbackFailed
+        ? catalogueFallback
+        : null;
+
+  if (activeSrc) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        onError={() => setFailed(true)}
-        className={`${className} object-cover`}
-      />
+      <div className={`${className} relative overflow-hidden bg-cb-warm-white`}>
+        {!loaded ? (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 animate-pulse bg-cb-grey/40"
+          />
+        ) : null}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={activeSrc}
+          alt={alt}
+          loading="lazy"
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            if (src && !primaryFailed && activeSrc === src) {
+              setPrimaryFailed(true);
+            } else {
+              setFallbackFailed(true);
+            }
+          }}
+          className="h-full w-full object-cover"
+        />
+      </div>
     );
   }
 
@@ -35,7 +65,7 @@ export function FoodImage({
       className={`${className} flex flex-col items-center justify-center bg-gradient-to-br from-cb-orange/15 to-cb-warm-white p-1.5 text-center`}
     >
       <span className="text-[10px] font-bold uppercase tracking-wide text-cb-orange">
-        {category.slice(0, 8)}
+        {category.slice(0, 10)}
       </span>
     </div>
   );

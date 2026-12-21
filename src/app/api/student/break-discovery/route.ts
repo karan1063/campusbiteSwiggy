@@ -258,7 +258,8 @@ const MEAL_CONFIG: Record<
       { label: "South Indian", keywords: ["dosa", "uttapam", "idli", "tiffin"] },
       { label: "Chinese", keywords: ["noodles", "fried rice", "manchurian"] },
       { label: "Roti & Sabzi", keywords: ["roti", "naan", "phulka", "sabzi", "paratha"] },
-      { label: "Rice Meals", keywords: ["rice bowl", "curd rice", "lemon rice", "rajma chawal", "meal"] },
+      { label: "Rice Meals", keywords: ["rice bowl", "curd rice", "lemon rice", "rajma chawal", "chole chawal", "dal rice", "sambar rice", "jeera rice"] },
+      { label: "Italian", keywords: ["lasagna", "pasta"] },
     ],
     includeKeywords: [
       "thali",
